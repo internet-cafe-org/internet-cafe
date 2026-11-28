@@ -25,7 +25,7 @@ otro: hay que desinstalar antes de cambiar de uno al otro.
 
 | Equipo | Estado | Responsable |
 |---|---|---|
-| Windows 10 (portátil) | Probado el 27/11/2026 | Quien ejecuta DSK-15 |
+| Windows 10 (portátil) | Probado el 27 y 28/11/2026 | Quien ejecuta DSK-15 |
 | Windows 11 | **Pendiente** (no hay equipo ni máquina virtual disponible) | Por asignar |
 
 ## Instancia única
@@ -49,16 +49,17 @@ Evidencia: capturas de las dos ventanas "antes" y de la ventana única "después
 
 Cómo se probó: con el runtime del `.msi` "después" instalado, lanzando `java.exe` con
 `-Dapp.profile=dev -Ddev.mode=kiosk` y sin servidor en `localhost:8000`. Una tarea aparte terminaba el proceso
-a los 7 minutos como salida de emergencia, y otra registraba cada 15 s si el proceso seguía vivo. Es el mismo
-código y el mismo runtime del instalador, pero **sin un equipo enrolado** (ver limitaciones).
+como salida de emergencia, y un script registraba cada 15 s el estado del proceso y de la ventana. Es el mismo
+código y el mismo runtime del instalador, pero **sin un equipo enrolado y con el perfil de desarrollo**; eso
+limita lo que se puede probar (ver la nota sobre el perfil de desarrollo).
 
 | Prueba | Windows 10 | Windows 11 |
 |---|---|---|
 | Arranque en modo kiosco: pantalla completa y bloqueada | OK | Pendiente |
 | Alt+F4 con el kiosco bloqueado | OK: no cierra. El proceso siguió vivo los 7 min (28 de 28 comprobaciones) | Pendiente |
 | Minimizar (Windows+D): la ventana se restaura | OK: vuelve sola | Pendiente |
-| Pérdida de conexión: aparece la pantalla sin conexión | OK | Pendiente |
-| Pérdida de conexión: desbloqueo del kiosco a los 3 min (fail-open) | **No ocurre**: 27 muestras en 7 min (28/11), siempre sin barra de titulo y siempre encima. Defecto por reportar | Pendiente |
+| Pérdida de conexión: aparece la pantalla sin conexión | Pendiente: no verificable en el perfil de desarrollo | Pendiente |
+| Pérdida de conexión: desbloqueo del kiosco a los 3 min (fail-open) | Pendiente: no verificable en el perfil de desarrollo (ver nota) | Pendiente |
 | Reconexión: vuelve al QR | Pendiente | Pendiente |
 | Sesión aprobada: pasa al tablero y vuelve al QR al cerrar | Pendiente | Pendiente |
 | Modo pasivo (omitir) y regreso al modo kiosco desde la bandeja | Pendiente | Pendiente |
@@ -66,16 +67,26 @@ código y el mismo runtime del instalador, pero **sin un equipo enrolado** (ver 
 | Evasión con la tecla Windows | Sale al escritorio (limitación conocida) | Pendiente |
 | Evasión con Ctrl+Alt+Supr | Aparece y abre el Administrador de tareas (limitación conocida) | Pendiente |
 
-Nota: en una primera corrida sin monitoreo del proceso se anotó que Alt+F4 cerraba la app y que la pantalla
-sin conexión no aparecía. No coincidía con el log (el proceso siguió escribiendo hasta que se terminó a mano)
-y se repitió con el proceso monitoreado; los resultados de la tabla son los de la repetición.
+Nota sobre Alt+F4: en una primera corrida sin monitoreo del proceso se anotó que cerraba la app. No coincidía
+con el log (el proceso siguió escribiendo hasta que se terminó a mano) y se repitió con el proceso
+monitoreado; el resultado de la tabla es el de la repetición.
+
+Nota sobre el perfil de desarrollo: en ese perfil la app crea el cliente de la API sin firmador de peticiones
+(`ApiClient` sin `RequestSigner`). Toda petición firmada (QR, latido) falla en el propio equipo con
+`IllegalStateException`, que no es un error de red, y `QrScreen` solo avisa al monitor de conexión ante un
+`IOException` o un 502/503/504. Por eso en el log no aparece `Connection lost`, el monitor nunca arranca y el
+kiosco no llega a contar los 3 minutos. En una medición de 7 minutos (27 muestras, 28/11) la ventana siguió
+bloqueada (pantalla completa, sin barra de título, siempre encima), pero **ese resultado no sirve para decidir
+si el desbloqueo funciona** en un equipo enrolado. Para probarlo hace falta un equipo enrolado o un servidor
+local de pruebas que acepte peticiones firmadas y que se pueda apagar.
 
 ## Limitaciones conocidas
 
 - **El kiosco se evade con la tecla Windows y con Ctrl+Alt+Supr.** Es una limitación de JavaFX ya listada en
   el backlog (riesgos) y debe ir al manual de TI para la universidad. En Windows 10 se confirmó en esta prueba.
-- El kiosco se probó con el perfil de desarrollo, que salta la carga de la identidad enrolada. El camino con un
-  equipo enrolado de verdad no se ha probado aquí.
+- El kiosco se probó con el perfil de desarrollo, que salta la carga de la identidad enrolada y no firma las
+  peticiones. El camino con un equipo enrolado de verdad (pantalla sin conexión, desbloqueo, reconexión,
+  sesión) no se ha probado aquí.
 - El candado vive en `%APPDATA%\InternetCafe\internet-cafe-desktop.lock`, que es distinto para cada usuario
   de Windows. Dos usuarios distintos del mismo PC podrían abrir una instancia cada uno. Por confirmar si
   aplica al equipo kiosco.
