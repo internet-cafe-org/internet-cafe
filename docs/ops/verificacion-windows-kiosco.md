@@ -62,8 +62,8 @@ limita lo que se puede probar (ver la nota sobre el perfil de desarrollo).
 | Pérdida de conexión: desbloqueo del kiosco a los 3 min (fail-open) | Pendiente: no verificable en el perfil de desarrollo (ver nota) | Pendiente |
 | Reconexión: vuelve al QR | Pendiente | Pendiente |
 | Sesión aprobada: pasa al tablero y vuelve al QR al cerrar | Pendiente | Pendiente |
-| Modo pasivo (omitir) y regreso al modo kiosco desde la bandeja | Pendiente | Pendiente |
-| Instancia única con el equipo en kiosco | Pendiente | Pendiente |
+| Modo pasivo (omitir) y regreso al modo kiosco desde la bandeja | OK en perfil dev: la tarjeta aparece, Registrar pasa al kiosco y Omitir vuelve a la bandeja (5 cambios medidos el 28/11). Falta el clic derecho del icono | Pendiente |
+| Instancia unica con el equipo en kiosco | OK en perfil dev: la segunda instancia termina sola (p1 sigue vivo, p2 no) y deja el aviso en el log | Pendiente |
 | Evasión con la tecla Windows | Sale al escritorio (limitación conocida) | Pendiente |
 | Evasión con Ctrl+Alt+Supr | Aparece y abre el Administrador de tareas (limitación conocida) | Pendiente |
 
