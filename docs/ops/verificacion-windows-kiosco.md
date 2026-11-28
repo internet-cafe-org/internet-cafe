@@ -58,7 +58,7 @@ código y el mismo runtime del instalador, pero **sin un equipo enrolado** (ver 
 | Alt+F4 con el kiosco bloqueado | OK: no cierra. El proceso siguió vivo los 7 min (28 de 28 comprobaciones) | Pendiente |
 | Minimizar (Windows+D): la ventana se restaura | OK: vuelve sola | Pendiente |
 | Pérdida de conexión: aparece la pantalla sin conexión | OK | Pendiente |
-| Pérdida de conexión: desbloqueo del kiosco a los 3 min (fail-open) | Pendiente (no se observó) | Pendiente |
+| Pérdida de conexión: desbloqueo del kiosco a los 3 min (fail-open) | **No ocurre**: 27 muestras en 7 min (28/11), siempre sin barra de titulo y siempre encima. Defecto por reportar | Pendiente |
 | Reconexión: vuelve al QR | Pendiente | Pendiente |
 | Sesión aprobada: pasa al tablero y vuelve al QR al cerrar | Pendiente | Pendiente |
 | Modo pasivo (omitir) y regreso al modo kiosco desde la bandeja | Pendiente | Pendiente |
