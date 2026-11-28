@@ -1,15 +1,14 @@
 # Insumos para los manuales: web (equipo UI)
 
 > **HU-35 · UI-13 (#191).** Materia prima para SM-01 (manual del estudiante y del administrador). No está redactado como manual.
-> **Fuente:** código de `develop` (commit `c9dd27e`, 27/11/2026) y capturas del entorno de dev.
-> Los textos entre «» son los que aparecen en pantalla, tal cual. Las rutas son las de la web.
+> **Fuente:** código de `develop` en `664a3cb` (incluye ST-UI-01, PR #350), revisado el 28/11/2026, y capturas del entorno de dev.
+> Los textos entre «» son los que aparecen en pantalla, tal cual (incluidos sus errores de escritura, que se señalan en la sección 4). Las rutas son las de la web.
 
 ## 0. Cómo leer este documento
 
-- **Capturas:** están en `capturas/ui-NN-nombre.png` (junto a este archivo). Cada captura usa una cuenta de prueba de la semilla de dev, sin datos personales.
+- **Capturas:** están en `capturas/ui-NN-nombre.png`, junto a este archivo. Las que ya existen se muestran dentro de cada pantalla; en la sección 5 está el inventario completo, con las pendientes y su motivo.
 - **Estados de un botón:** cuando el texto cambia mientras se procesa, se muestra como «Texto normal» → «Texto en proceso».
-- **Marca ⚠:** dato por confirmar contra la captura antes de publicar el manual.
-- **Pantallas provisionales:** *Verificar correo*, *Recuperar contraseña* y *Usuarios* muestran «Pantalla pendiente de diseño (PEND-01).». No se documentan todavía (llegan con ST-UI-01 y ST-UI-03).
+- **Pantalla pendiente:** solo *Usuarios* sigue mostrando «Pantalla pendiente de diseño (PEND-01).». No se documenta todavía.
 
 ## 1. Datos generales
 
@@ -18,31 +17,38 @@
 | Entorno de las capturas | `https://internet-cafe-dev.vercel.app` |
 | Roles | **Estudiante** y **administrador** (cuentas de prueba de la semilla de dev; no se documentan credenciales) |
 | Idioma | Español. Las fechas usan la zona horaria de la universidad |
-| Título de la pestaña | «Registro de acceso a equipos»; cada pantalla antepone el suyo, por ejemplo «Perfil · Registro de acceso a equipos» |
+| Título de la pestaña | «{pantalla} · Registro de acceso a equipos», por ejemplo «Perfil · Registro de acceso a equipos». Sin pantalla: «Registro de acceso a equipos» |
 
 ### 1.1 Estructura de las pantallas
 
-- **Pantallas de acceso** (Iniciar sesión, Crear cuenta): panel con «Acceso universitario», «Registro de equipos · QR» y «Servicio de acceso a computadores». Son siempre claras.
-- **Pantallas con sesión:** encabezado con «Acceso universitario · {rol}», botón de tema, botón con las iniciales del usuario y menú lateral.
-  - **Botón de tema:** «Modo oscuro» → «Modo claro». Cambia entre claro y oscuro.
-  - **Botón de iniciales:** abre el menú del usuario, con «Salir».
-  - **Menú del estudiante** («MENÚ PRINCIPAL»): Inicio · Historial · Perfil.
+- **Pantallas públicas** (Iniciar sesión, Crear cuenta, Verificar correo, Recuperar contraseña): panel con «Acceso universitario», «Registro de equipos · QR» y «Servicio de acceso a computadores». Son siempre claras. La página 404 también es pública, sin encabezado ni menú.
+- **Pantallas con sesión** (Redirigiendo, Inicio, Escanear código QR, Confirmar acceso, Historial, Perfil y todas las de administración): encabezado con «Acceso universitario · {rol}», botón de tema, botón con las iniciales del usuario, menú lateral y pie.
+  - **Botón de tema:** «Modo oscuro» → «Modo claro».
+  - **Botón de iniciales:** abre el menú del usuario, que muestra el rol («Estudiante» o «Administrador») y la opción **«Salir»**.
+  - **Menú del estudiante** («MENÚ PRINCIPAL»): Inicio · Historial · Perfil. *No hay enlace al escáner.*
   - **Menú del administrador** («GESTIÓN DE ACCESO»): Salas · Equipos · Accesos.
-  - **En móvil:** el menú se abre con el botón «Abrir menú de navegación» y se cierra con «Cerrar menú».
+  - **Pie:** «Acceso universitario · Estudiante» o «Acceso universitario · Administración», con la fecha y «Zona horaria de la universidad».
+  - **En móvil:** el menú se abre con «Abrir menú de navegación» y se cierra con «Cerrar menú».
 - **Administrador:** el panel indica «Entorno administrativo» y «Acciones auditadas».
 
 ### 1.2 Reglas visibles para el usuario
 
 | Regla | Dónde se muestra |
 |---|---|
-| El registro exige un correo del dominio institucional autorizado | Crear cuenta |
-| La contraseña debe tener entre 10 y 128 caracteres | Crear cuenta, Perfil |
+| El registro exige un correo del dominio institucional autorizado (si la web tiene la lista configurada) | Crear cuenta |
+| La contraseña debe tener entre 10 y 128 caracteres | Crear cuenta, Recuperar contraseña, Perfil |
+| El código de verificación o de recuperación tiene 6 dígitos y vence en 10 minutos | Verificar correo, Recuperar contraseña |
+| Cada código admite 5 intentos; un código usado, vencido o con los intentos agotados no sirve y hay que pedir uno nuevo | Verificar correo, Recuperar contraseña |
+| Para reenviar un código hay que esperar el contador «Reenviar código ({n} s)» | Verificar correo, Recuperar contraseña |
+| Si el correo no está registrado, la web responde igual («Si el correo está registrado…»): no revela si la cuenta existe | Recuperar contraseña, Verificar correo |
 | Tras 5 intentos fallidos de inicio de sesión, hay que esperar 15 minutos | Iniciar sesión |
 | Solo se registra el acceso al confirmar; cancelar no crea un acceso ni cierra la sesión previa | Confirmar acceso |
 | Al confirmar un acceso, se cierra la sesión que el estudiante tuviera en otro equipo | Confirmar acceso |
+| Inicio muestra solo los 3 últimos accesos; el resto está en Historial | Inicio |
 | Al terminar el acceso, el equipo vuelve a mostrar el QR en hasta 1 minuto | Inicio |
 | Al cambiar la contraseña se cierran las otras sesiones web; la actual sigue abierta | Perfil |
 | Cerrar la sesión web no termina el acceso que siga activo en un computador | Perfil |
+| El nombre de una sala debe ser único y tener como máximo 80 caracteres (el bloque o edificio, también 80) | Salas |
 | Un equipo está «En línea» si su último contacto fue de hace 2 minutos o menos | Equipos |
 | Un cambio de modo se aplica en el siguiente latido del equipo (60 s como máximo) | Detalle del equipo |
 | El código de enrolamiento es de un solo uso, vence a las 24 h y se muestra una sola vez | Detalle del equipo |
@@ -56,9 +62,11 @@
 
 **Para qué sirve:** registrarse con datos institucionales. No requiere sesión.
 
+**Texto de la pantalla:** título «Crear una cuenta» · «Completa tus datos institucionales. Todos los campos son obligatorios.»
+
 **Pasos**
 1. Abrir la web y elegir «Crear una cuenta» (enlace en Iniciar sesión).
-2. Completar los cuatro campos (todos son obligatorios):
+2. Completar los cuatro campos:
 
 | Campo | Texto de ayuda dentro del campo |
 |---|---|
@@ -69,9 +77,11 @@
 
 3. Marcar la casilla: «Autorizo el tratamiento de mis datos personales para gestionar mi registro y el acceso a los equipos. (Obligatorio)».
 4. Pulsar **«Crear cuenta»** → «Iniciando sesión...».
-5. Aparece «Registro exitoso. Iniciando sesión automáticamente...» y se entra a la web.
+5. Según la configuración de la web, ocurre una de dos cosas:
+   - **Con verificación de correo activa:** se abre «Verificar correo» (2.3) con el correo ya indicado.
+   - **Sin verificación:** aparece «Registro exitoso. Iniciando sesión automáticamente...» y se entra a la web.
 
-**Otros elementos:** «¿Ya tienes una cuenta?» · enlace «Iniciar sesión». El botón del ojo del campo de contraseña se llama «Mostrar contraseña» (ojo tachado = oculta; ojo = visible).
+**Otros elementos:** «¿Ya tienes una cuenta?» · enlace «Iniciar sesión». El botón del ojo del campo de contraseña se llama «Mostrar contraseña»: ojo tachado = contraseña oculta; ojo = contraseña visible.
 
 **Mensajes**
 
@@ -79,13 +89,16 @@
 |---|---|
 | Nombre vacío | «Ingresa tu nombre completo.» |
 | Código vacío | «Ingresa tu código estudiantil.» |
+| Correo vacío | «Ingresa tu correo institucional.» |
 | Correo con formato incorrecto | «Ingresa un correo con formato válido.» |
 | Correo fuera del dominio autorizado | «Utiliza el dominio institucional autorizado.» |
+| Contraseña vacía | «Ingresa una contraseña de 10 a 128 caracteres.» |
 | Contraseña fuera de 10–128 | «La contraseña debe tener entre 10 y 128 caracteres.» |
 | Casilla sin marcar | «Debes autorizar el tratamiento de datos para continuar.» |
 | Cada error de campo se muestra como | «Error: {mensaje}» |
 | El servidor rechaza el registro | «No pudimos completar el registro. Revisa tus datos e inténtalo de nuevo.» |
 
+**Captura:** ![Crear cuenta](capturas/ui-01-registro.png)
 
 ### 2.2 Iniciar sesión · `/login`
 
@@ -97,20 +110,111 @@
 3. Pulsar **«Iniciar sesión»**.
 4. Aparece «Iniciaste sesión correctamente» y «Te estamos redirigiendo al destino correspondiente…» («Espera un momento. No necesitas realizar ninguna acción.»). El destino depende del rol.
 
-**Texto de la pantalla:** título «Iniciar sesión» · «Ingresa con tu cuenta institucional para continuar.» · «¿Aún no tienes una cuenta?» · enlace «Crear una cuenta».
+**Texto de la pantalla:** título «Iniciar sesión» · «Ingresa con tu cuenta institucional para continuar.» · enlace «¿Olvidaste tu contraseña?» (abre 2.4) · «¿Aún no tienes una cuenta?» · enlace «Crear una cuenta».
 
 **Mensajes**
 
 | Situación | Título | Texto |
 |---|---|---|
+| Correo vacío | (en el campo) | «Ingresa tu correo institucional.» |
 | Correo con formato incorrecto | (en el campo) | «Ingresa un correo con formato válido.» |
 | Contraseña vacía | (en el campo) | «Ingresa tu contraseña.» |
 | Credenciales incorrectas | «No pudimos iniciar sesión.» | «El correo o la contraseña son incorrectos. Revisa tus datos e inténtalo de nuevo.» |
 | 5 intentos fallidos | «Acceso bloqueado temporalmente.» | «Alcanzaste 5 intentos fallidos. Espera 15 minutos antes de volver a iniciar sesión.» |
 | Sin conexión con el servicio | «No pudimos conectar con el servicio.» | «Inténtalo de nuevo en unos minutos.» |
 
+**Capturas:** ![Iniciar sesión](capturas/ui-02-login.png) · ![Campos vacíos](capturas/ui-03-login-error.png)
 
-### 2.3 Inicio · `/`
+### 2.3 Verificar correo · `/verify-email`
+
+**Para qué sirve:** confirmar el correo con un código de 6 dígitos. Se llega desde Crear cuenta (si la web exige verificación) o abriendo la dirección directamente. No requiere sesión.
+
+**Texto de la pantalla:** título «Verificar correo».
+- **Si se llegó desde el registro:** «Ingresa el código de 6 dígitos que enviamos a {correo}. Vence en 10 minutos.»
+- **Si se abrió directamente:** «Ingresa tu correo institucional y el código de 6 dígitos que te enviamos. Vence en 10 minutos.» Se pide además el campo «Correo institucional».
+
+**Pasos**
+1. Escribir el «Código de verificación» (ejemplo dentro del campo: «123456»). Se aceptan espacios («123 456»).
+2. Pulsar **«Verificar correo»** → «Verificando...».
+3. Aparece «Correo verificado. Tu cuenta ya está activa.» y el enlace **«Iniciar sesión»**.
+
+**Reenviar el código:** botón **«Reenviar código»**. Mientras corre la espera, muestra «Reenviar código ({n} s)». Después aparece «Si el correo está registrado, te enviamos un código nuevo.».
+
+**Mensajes**
+
+| Situación | Texto en pantalla |
+|---|---|
+| Correo vacío | «Ingresa tu correo institucional.» |
+| Correo con formato incorrecto | «Ingresa un correo con formato válido.» |
+| Código vacío | «Ingresa el código de 6 dígitos.» |
+| Código con letras o longitud incorrecta | «El código debe tener 6 dígitos numéricos.» |
+| Verificación correcta | «Correo verificado. Tu cuenta ya está activa.» |
+| Reenvío | «Si el correo está registrado, te enviamos un código nuevo.» |
+
+**Errores del código.** Aparecen en un aviso rojo, con el título en negrita y el texto debajo. El aviso nunca muestra el código ni el correo.
+
+| Situación | Título | Texto |
+|---|---|---|
+| Código incorrecto o que no coincide con el correo | «El código no es correcto.» | «Revisa los 6 dígitos o solicita un código nuevo.» |
+| Código ya usado | «Este código ya se usó.» | «Solicita un código nuevo para continuar.» |
+| Código vencido (pasaron más de 10 minutos) | «El código venció.» | «Los códigos duran 10 minutos. Solicita uno nuevo.» |
+| Se agotaron los 5 intentos | «Superaste los 5 intentos.» | «Solicita un código nuevo para continuar.» |
+| Demasiadas solicitudes de código | «Demasiadas solicitudes.» | «Espera unos minutos antes de intentarlo de nuevo.» |
+| El servidor rechaza el formato de los datos | «Revisa los datos.» | «Alguno no tiene el formato esperado.» |
+| Sin conexión o fallo del servicio | «No pudimos conectar con el servicio.» | «Inténtalo de nuevo en unos minutos.» |
+
+Los mismos avisos aparecen si falla el reenvío del código.
+
+**Captura:** ![Verificar correo](capturas/ui-18-verificar-correo.png)
+
+### 2.4 Recuperar contraseña · `/forgot-password`
+
+**Para qué sirve:** definir una contraseña nueva si se olvidó la actual. Se llega con «¿Olvidaste tu contraseña?» en Iniciar sesión. No requiere sesión.
+
+**Pasos**
+1. Texto inicial: «Ingresa tu correo institucional y te enviaremos un código de 6 dígitos.» Escribir el «Correo institucional».
+2. Pulsar **«Enviar código»** → «Enviando...».
+3. Aparece «Si el correo está registrado, te enviamos un código. Vence en 10 minutos.» y se piden tres campos:
+   - «Código de recuperación»
+   - «Contraseña nueva» (ayuda: «Entre 10 y 128 caracteres.»)
+   - «Confirma la contraseña nueva»
+4. Pulsar **«Cambiar contraseña»** → «Guardando...».
+5. Aparece «Contraseña actualizada.» · «Inicia sesión con tu contraseña nueva.» y el enlace **«Iniciar sesión»**.
+
+**Otros botones:** **«Reenviar código»** (con el contador «Reenviar código ({n} s)» y, al reenviar, «Si el correo está registrado, te enviamos un código nuevo.») y **«Usar otro correo»**, que vuelve al paso 1.
+
+**Mensajes**
+
+| Situación | Texto en pantalla |
+|---|---|
+| Correo vacío | «Ingresa tu correo institucional.» |
+| Correo con formato incorrecto | «Ingresa un correo con formato válido.» |
+| Código vacío | «Ingresa el código de 6 dígitos.» |
+| Código con letras o longitud incorrecta | «El código debe tener 6 dígitos numéricos.» |
+| Contraseña nueva vacía o fuera de 10–128 | Los mismos mensajes del registro: «Ingresa una contraseña de 10 a 128 caracteres.» / «La contraseña debe tener entre 10 y 128 caracteres.» |
+| Confirmación vacía | «Confirma tu nueva contraseña.» |
+| Confirmación distinta | «Las contraseñas no coinciden.» |
+| Código enviado | «Si el correo está registrado, te enviamos un código. Vence en 10 minutos.» |
+| Código reenviado | «Si el correo está registrado, te enviamos un código nuevo.» |
+| Cambio correcto | «Contraseña actualizada.» · «Inicia sesión con tu contraseña nueva.» |
+
+**Errores del servidor.** Aparecen en un aviso rojo arriba del formulario, con el título en negrita y el texto debajo, en los dos pasos. Son los mismos siete avisos de «Verificar correo» (2.3):
+
+| Situación | Título | Texto |
+|---|---|---|
+| Código incorrecto | «El código no es correcto.» | «Revisa los 6 dígitos o solicita un código nuevo.» |
+| Código ya usado | «Este código ya se usó.» | «Solicita un código nuevo para continuar.» |
+| Código vencido | «El código venció.» | «Los códigos duran 10 minutos. Solicita uno nuevo.» |
+| Se agotaron los 5 intentos | «Superaste los 5 intentos.» | «Solicita un código nuevo para continuar.» |
+| Demasiadas solicitudes de código | «Demasiadas solicitudes.» | «Espera unos minutos antes de intentarlo de nuevo.» |
+| El servidor rechaza el formato de los datos | «Revisa los datos.» | «Alguno no tiene el formato esperado.» |
+| Sin conexión o fallo del servicio | «No pudimos conectar con el servicio.» | «Inténtalo de nuevo en unos minutos.» |
+
+Al cambiar de correo («Usar otro correo») se borran el aviso, el código y las contraseñas escritas. Tras cambiar la contraseña con éxito, la web también borra lo escrito.
+
+**Captura:** ![Recuperar contraseña](capturas/ui-19-recuperar-contrasena.png)
+
+### 2.5 Inicio · `/`
 
 **Para qué sirve:** ver la sesión actual, terminarla y ver los últimos accesos.
 
@@ -122,7 +226,7 @@
   1. «Busca el código QR en la pantalla del computador.»
   2. «Escanéalo con la cámara de tu celular.»
   3. «Revisa los datos y confirma tu acceso.»
-- **«Últimos accesos»**, con el botón **«Ver historial completo»**. Si no hay accesos: «Aún no tienes accesos. Cuando registres el primero, aparecerá aquí.»
+- **«Últimos accesos»** (los 3 más recientes), con el botón **«Ver historial completo»**. Si no hay accesos: «Aún no tienes accesos. Cuando registres el primero, aparecerá aquí.»
 
 **Mensajes**
 
@@ -133,13 +237,16 @@
 | Terminar acceso correcto | «Terminaste tu acceso. El equipo volverá a mostrar el QR en hasta 1 minuto.» |
 | Falla al terminar | «No pudimos terminar tu acceso. Revisa tu conexión e inténtalo de nuevo.» |
 
+**Captura:** pendiente (ver sección 5, `ui-04`).
 
-### 2.4 Escanear código QR · `/scan`
+### 2.6 Escanear código QR · `/scan`
 
-**Para qué sirve:** escanear el QR del equipo desde la cámara del navegador. La alternativa es usar la cámara del celular.
+**Para qué sirve:** escanear el QR del equipo desde la cámara del navegador. Es la alternativa a usar la cámara del celular.
+
+**Cómo se llega:** no hay enlace en el menú ni en Inicio. Se abre escribiendo la dirección `/scan` o desde los botones «Escanear código nuevo», «Volver a escanear» y «Escanear otro equipo» de Confirmar acceso. El camino habitual es otro: escanear el QR del equipo con la cámara del celular, que abre directamente Confirmar acceso (2.7).
 
 **Pasos**
-1. Elegir «Escanear código QR» o abrir `/scan`. Si el navegador lo pide, **permitir el acceso a la cámara** («Iniciando la cámara… Si el navegador lo pide, permite el acceso.»).
+1. Abrir `/scan`. Si el navegador lo pide, **permitir el acceso a la cámara** («Iniciando la cámara… Si el navegador lo pide, permite el acceso.»).
 2. Apuntar la cámara al QR de la pantalla del equipo («Apunta la cámara al código QR que aparece en la pantalla del equipo.»).
 3. Al reconocerlo, la web abre «Confirmar acceso».
 
@@ -164,35 +271,38 @@
 | Otro fallo | «No pudimos iniciar la cámara» | «Inténtalo de nuevo o usa la cámara de tu celular.» |
 | QR que no es del sistema | «Este código no pertenece al sistema.» | «Escanea el QR que aparece en el equipo.» |
 
+**Captura:** pendiente (ver sección 5, `ui-05`).
 
-### 2.5 Confirmar acceso · `/s`
+### 2.7 Confirmar acceso · `/s`
 
 **Para qué sirve:** revisar los datos del equipo y confirmar el acceso. Se llega al escanear el QR (o al abrir el enlace con la cámara del celular).
 
 **Pasos**
 1. Mientras valida: «Verificando el código QR…».
-2. Revisar los datos del equipo: «Equipo», «Código del equipo» y «Sala».
+2. Subtítulo: «Revisa los datos del equipo antes de registrar tu acceso.» Revisar «Equipo», «Código del equipo» y «Sala».
 3. Pulsar **«Confirmar»** → «Confirmando…». (**«Cancelar»** no registra nada.)
-4. Resultado: «Acceso confirmado» · «Tu acceso se registró correctamente.» · «Sesión activa en {código del equipo}.»
+4. Resultado: «Acceso confirmado» · subtítulo «Ya puedes utilizar el equipo indicado.» · «Tu acceso se registró correctamente.» · «Sesión activa en {código del equipo}.»
 
 **Cambio de sesión activa:** si el estudiante ya tiene una sesión en otro equipo se avisa con «Cambio de sesión activa»: «Tienes una sesión activa en {equipo}. Al confirmar, se cerrará esa sesión y se iniciará una nueva en este equipo.»
 **Notas en pantalla:** «Solo se registra el acceso al confirmar. Cancelar no crea un acceso ni cierra tu sesión previa.» · tras confirmar: «Si tenías una sesión activa en otro equipo, se cerró al confirmar este acceso.»
 
-**Errores** (en todos: «Tu sesión previa, si existe, no se ha modificado.»; hay enlace «Contactar a soporte»)
+**Errores.** En todos, el subtítulo es «No se registró ningún acceso. Revisa el mensaje para continuar.» y se indica que la sesión previa, si existe, no se ha modificado.
 
 | Situación | Título | Texto | Botón de acción |
 |---|---|---|---|
 | QR vencido | «QR vencido» | «Este código QR venció. Escanea el código nuevo que aparece en el equipo.» | «Escanear código nuevo» |
-| QR ya usado | «QR ya utilizado» | «Este código QR ya fue utilizado. Escanea el código nuevo del equipo.» | ⚠ ver captura |
+| QR ya usado | «QR ya utilizado» | «Este código QR ya fue utilizado. Escanea el código nuevo del equipo.» | «Escanear código nuevo» |
 | QR inválido | «QR inválido» | «Este código no es válido o no pertenece al sistema. Escanea el QR que aparece en el equipo.» | «Volver a escanear» |
 | Equipo deshabilitado | «Equipo deshabilitado» | «Este equipo está deshabilitado. Contacta al personal de soporte o utiliza otro equipo.» | «Escanear otro equipo» |
-| Equipo en uso | «Equipo en uso» | «Este equipo ya tiene una sesión activa. Cierra la sesión en el equipo y vuelve a escanear.» | ⚠ ver captura |
-| Otro fallo | «No pudimos completar el acceso» | «Inténtalo de nuevo en unos minutos o vuelve a escanear el código.» | ⚠ ver captura |
+| Equipo en uso | «Equipo en uso» | «Este equipo ya tiene una sesión activa. Cierra la sesión en el equipo y vuelve a escanear.» | «Volver a escanear» |
+| Otro fallo | «No pudimos completar el acceso» | «Inténtalo de nuevo en unos minutos o vuelve a escanear el código.» | «Volver a escanear» |
 
-**Mensajes de estado que anuncia la pantalla:** «No se registró ningún acceso. Revisa el mensaje para continuar.» · «Revisa los datos del equipo antes de registrar tu acceso.»
+Todos los botones de acción abren de nuevo el escáner (2.6).
+**Contactar a soporte:** el botón **«Contactar a soporte»** aparece **solo** en «Equipo deshabilitado», y solo si la web tiene configurado un contacto de soporte. Cuando aparece, «Escanear otro equipo» pasa a ser el botón secundario.
 
+**Capturas:** pendientes (ver sección 5, `ui-06` y `ui-07`).
 
-### 2.6 Historial de accesos · `/history`
+### 2.8 Historial de accesos · `/history`
 
 **Para qué sirve:** consultar los propios accesos. «Solo se muestran tus propios accesos.»
 
@@ -209,10 +319,11 @@
 | Falla la carga | «No pudimos cargar tu historial de accesos. Inténtalo de nuevo.» (botón «Reintentar») |
 | Falla «Cargar más» | «No pudimos cargar más registros. Inténtalo de nuevo.» |
 
+**Captura:** pendiente (ver sección 5, `ui-08`).
 
-### 2.7 Perfil · `/profile`
+### 2.9 Perfil · `/profile`
 
-**Para qué sirve:** ver los datos de la cuenta, cambiar la contraseña y cerrar la sesión web.
+**Para qué sirve:** ver los datos de la cuenta, cambiar la contraseña y cerrar la sesión web. El título de la pantalla es «Mi perfil» (la pestaña dice «Perfil»).
 
 **Datos de la cuenta** (solo lectura): «Nombre completo» · «Correo institucional» · «Código estudiantil». Mientras carga: «Cargando datos de tu perfil...». Si falla: «No pudimos cargar los datos de tu perfil. Inténtalo de nuevo.» (botón «Reintentar»).
 
@@ -235,22 +346,24 @@
 
 **Cerrar sesión web:** botón **«Cerrar sesión web»** → «Cerrando sesión...». Aviso: «Cerrar sesión web no termina el acceso que pueda seguir activo en un computador.»
 
+**Captura:** pendiente (ver sección 5, `ui-09`).
 
-### 2.8 Salir (cualquier pantalla con sesión)
+### 2.10 Salir (cualquier pantalla con sesión)
 
 Botón con las iniciales del usuario → menú → **«Salir»**. Cierra la sesión web y vuelve a Iniciar sesión.
 
-### 2.9 Página no encontrada · cualquier ruta inexistente
+### 2.11 Página no encontrada · cualquier ruta inexistente
 
-Título «Página no encontrada» · «No encontramos esta página» · «La dirección que abriste no existe o ya no está disponible» · enlace **«Volver al inicio»**.
+Título «Página no encontrada» · «No encontramos esta página» · «La dirección que abriste no existe o ya no está disponible» · enlace **«Volver al inicio»**. No tiene botón de tema.
 
+**Captura:** ![Página no encontrada](capturas/ui-17-404.png)
 
 ---
 
 ## 3. Administrador
 
 **Acceso:** el administrador inicia sesión en la misma pantalla de Iniciar sesión. Las pantallas de administración (`/admin/...`) solo se abren con rol de administrador; un estudiante que intente abrirlas vuelve a Inicio.
-**Menú:** Salas · Equipos · Accesos. «Cerrar sesión» y «Salir» cierran la sesión.
+**Menú lateral:** Salas · Equipos · Accesos. «Salir» (menú del usuario) cierra la sesión.
 
 ### 3.1 Salas · `/admin/labs`
 
@@ -280,6 +393,7 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 | Servicio no disponible | «El servicio no está disponible temporalmente. Tus datos se conservaron en el formulario.» |
 | Sin conexión al guardar | «No hay conexión con el servicio. Tus datos se conservaron en el formulario; puedes intentarlo nuevamente.» |
 
+**Capturas:** pendientes (ver sección 5, `ui-10` y `ui-11`).
 
 ### 3.2 Equipos · `/admin/machines`
 
@@ -287,11 +401,14 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 
 **Texto de la pantalla:** «Equipos» · «Consulta y administra los computadores registrados.» · indicadores «Total de equipos», «Activos», «Pendientes», «Deshabilitados» · «Equipos registrados» · «{n} equipos».
 **Filtros:** «Sala» («Todas las salas» o una sala) y «Estado» («Todos los estados», «Activo», «Pendiente de enrolamiento», «Deshabilitado»).
-**Tabla:** Equipo · Sala («Sin sala» si no tiene) · Estado · Conexión («En línea» / «Desconectado») · Modo · Último contacto · Acciones. Un equipo sin enrolar muestra «Requiere enrolamiento».
+**Tabla:** Equipo · Sala («Sin sala» si no tiene) · Estado · Conexión («En línea» / «Desconectado») · Modo · Último contacto · Acciones.
 **Acciones por fila**
 - **Botón de modo** (muestra «Pasivo» o «Kiosco»): cambia el modo.
 - **«Ver / editar»:** abre el detalle.
-- **«Deshabilitar»** (si está activo) o **«Activar»** (si no lo está).
+- **Cambio de estado**, según el estado del equipo:
+  - Activo → botón **«Deshabilitar»**.
+  - Deshabilitado → botón **«Activar»**.
+  - Pendiente de enrolamiento → no hay botón; se muestra el texto «Requiere enrolamiento».
 **Pie:** «En línea si el último contacto fue ≤ 2 min; es independiente del estado administrativo.»
 
 **Mensajes**
@@ -304,12 +421,14 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 | Fallo | «No se pudo completar la acción» · «No fue posible actualizar el equipo.» |
 | No cargan salas o equipos | «No fue posible cargar las salas.» · «No fue posible cargar los equipos.» · «No fue posible cargar la información.» |
 
+**Captura:** pendiente (ver sección 5, `ui-12`).
 
 ### 3.3 Detalle del equipo · `/admin/machines/:id`
 
 **Para qué sirve:** configurar un equipo, generar su código de enrolamiento, habilitarlo o deshabilitarlo y revocar su clave. Se abre con «Ver / editar» en Equipos; «Volver a equipos» regresa.
 
-**Datos:** «Código» · «Estado» · «Conexión» · «Último contacto» · «Enrolado» · «Versión de la app» («Sin registro» si no hay). Título «{nombre del equipo} · estado y edición» («Sin nombre de equipo» si no tiene).
+**Encabezado:** el título es el **código del equipo**; debajo, «{nombre del equipo} · estado y edición» («Sin nombre de equipo» si no tiene). Mientras no carga: «Equipo» y «Detalle del equipo».
+**Datos:** «Código» · «Estado» · «Conexión» · «Último contacto» · «Enrolado» · «Versión de la app» («Sin registro» si no hay).
 
 **Configuración del equipo**
 - «Sala asignada» («Sin sala» o una sala).
@@ -337,7 +456,7 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 | No existe | «No encontramos este equipo» · «Puede que se haya eliminado o que el enlace no sea correcto.» / «El equipo ya no existe. Vuelve a la lista de equipos.» |
 | Fallo general | «No se pudo completar la acción» · «No fue posible actualizar el equipo. Inténtalo de nuevo.» |
 | Habilitar correcto | «Listo» · «El equipo se habilitó correctamente.» |
-| Habilitar sin enrolar | «El equipo todavía no se enroló, por eso no se puede activar.» |
+| Habilitar sin enrolar | «El equipo todavía no se enrolló, por eso no se puede activar.» (así aparece escrito en pantalla) |
 | Deshabilitar correcto | «El equipo se deshabilitó correctamente.» |
 | Revocar correcto | «La clave se revocó. Para volver a conectar el equipo, genera un código nuevo y enrólalo.» |
 | Revocar falla | «No se pudo revocar la clave. Inténtalo de nuevo.» |
@@ -346,11 +465,12 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 | El servidor no devuelve el código | «El servidor no devolvió un código de enrolamiento válido.» |
 | Estados que se muestran | «Pendiente de enrolamiento» · «Sin registro» · «En línea» / «Desconectado» |
 
+**Capturas:** pendientes (ver sección 5, `ui-13` y `ui-14`).
 
 ### 3.4 Accesos · `/admin/sessions`
 
 **Para qué sirve:** consultar las sesiones de los computadores, exportarlas y forzar el cierre de una sesión activa.
-**Aviso:** esta pantalla tiene su propia barra superior con «Salas y equipos», «Accesos», «Usuarios» y «Cerrar sesión», y migas «Administración › Accesos». Es distinta del menú lateral de las demás pantallas.
+**Aspecto:** la pestaña dice «Sesiones» y el título de la pantalla es «Historial de accesos». Esta pantalla muestra, además del encabezado y el menú lateral comunes, **su propia barra superior** con «Acceso universitario» / «Panel de administración», los enlaces «Salas y equipos» (abre Equipos), «Accesos» y «Usuarios», el nombre del usuario y el botón «Cerrar sesión», más las migas «Administración › Accesos».
 
 **Texto de la pantalla:** «Historial de accesos» · «Consulta sesiones de computadores con filtros y gestiona cierres forzados autorizados.»
 
@@ -360,7 +480,8 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 - Si «desde» es posterior a «hasta»: «La fecha "desde" no puede ser posterior a la fecha "hasta".»
 
 **Tabla «Sesiones registradas»:** Estudiante · Equipo · Sala · Inicio · Fin · Duración · Estado («Activa» / «Cerrada») · Acciones. Pie: «Mostrando {n}» · «Página {x} de {y} ({total} totales)» · botones «Anterior» y «Siguiente».
-**Motivos de cierre que se muestran:** «En curso» · «Cierre forzado» · «Cerrada desde el equipo» · «Cerrada desde la web» · «Inactividad (sin latido)» · «Reemplazada por nueva sesión» · «Apagado del equipo».
+**Duración:** «En curso» si la sesión está activa; «—» si no hay dato.
+**Motivos de cierre que se muestran:** «Cierre forzado» · «Cerrada desde el equipo» · «Cerrada desde la web» · «Inactividad (sin latido)» · «Reemplazada por nueva sesión» · «Apagado del equipo».
 
 **Forzar el cierre**
 1. En una sesión activa, pulsar **«Forzar cierre»**.
@@ -385,14 +506,47 @@ Título «Página no encontrada» · «No encontramos esta página» · «La dir
 
 Los avisos se cierran con el botón «Cerrar notificación».
 
+**Capturas:** pendientes (ver sección 5, `ui-15` y `ui-16`).
+
+### 3.5 Usuarios · `/admin/users`
+
+Pantalla provisional: muestra «Pantalla pendiente de diseño (PEND-01).». No hay nada que documentar todavía.
 
 ---
 
 ## 4. Observaciones para quien redacte el manual
 
 1. **Edición de salas:** hoy no se guarda en el servidor (modo demostración). Conviene decirlo en el manual del administrador o esperar a que la API lo permita.
-2. **Usuarios, Verificar correo y Recuperar contraseña** son pantallas provisionales. El login todavía no tiene enlace de «¿Olvidaste tu contraseña?»; llega con ST-UI-01 (HU-24).
-3. **Accesos** usa una barra superior propia y es la única pantalla con «Usuarios» en el menú; las demás usan el menú lateral con Salas, Equipos y Accesos.
-4. **Modo oscuro:** solo existe en las pantallas con sesión y en «Página no encontrada»; el inicio de sesión y el registro son siempre claros.
-5. **Mensajes con ⚠** (tres botones de acción en «Confirmar acceso»): completarlos al ver la captura de cada error.
-6. El código de la web incluye entradas de menú «Sistema de diseño» y «Estados y errores» (grupo «Documentación») que no tienen pantalla. No documentarlas; confirmar que no aparecen en dev.
+2. **Verificación de correo opcional:** el registro envía a «Verificar correo» solo si la web la tiene activada por configuración. Confirmar con TI cuál es el comportamiento en producción y documentar solo ese.
+3. **«Contactar a soporte»** depende de una configuración de la web; si no está definida, ese botón no se ve.
+4. **Error de escritura en pantalla:** al habilitar un equipo sin enrolar aparece «El equipo todavía no se enrolló, por eso no se puede activar.» («enrolló» con tilde y doble «l»). Se transcribió tal cual; conviene avisar al equipo de UI para corregirlo.
+5. **Accesos** muestra dos encabezados (el común y el propio de la pantalla) y es la única con «Usuarios» en la barra; las demás usan solo el menú lateral con Salas, Equipos y Accesos.
+6. **Modo oscuro:** el botón de tema solo existe en las pantallas con sesión. La página 404 adapta sus colores al modo oscuro del navegador pero no tiene botón; las pantallas públicas de acceso son siempre claras.
+7. **Límite de envíos de código:** el servicio permite como máximo 3 códigos por hora; esa cifra no se muestra en pantalla, solo el aviso «Demasiadas solicitudes.». Si el manual la menciona, confirmarla con el equipo de Backend.
+8. **Escáner:** no hay enlace desde el menú. El manual debe explicar que el flujo normal es escanear el QR del equipo con el celular, y que `/scan` se usa solo cuando se prefiere la cámara del navegador.
+
+## 5. Inventario de capturas
+
+| Archivo | Pantalla | Estado |
+|---|---|---|
+| `ui-01-registro.png` | Crear cuenta | Incluida |
+| `ui-02-login.png` | Iniciar sesión | Incluida (tomada antes de añadirse el enlace «¿Olvidaste tu contraseña?») |
+| `ui-03-login-error.png` | Iniciar sesión con campos vacíos | Incluida |
+| `ui-04-inicio.png` | Inicio | Pendiente: requiere cuenta de estudiante de dev |
+| `ui-05-escanear.png` | Escanear código QR | Pendiente: requiere cuenta de estudiante de dev |
+| `ui-06-confirmar.png` | Confirmar acceso | Pendiente: requiere un equipo con QR activo |
+| `ui-07-confirmar-error.png` | Error al confirmar | Pendiente: requiere un equipo con QR activo |
+| `ui-08-historial.png` | Historial | Pendiente: requiere cuenta de estudiante de dev |
+| `ui-09-perfil.png` | Perfil | Pendiente: requiere cuenta de estudiante de dev |
+| `ui-10-salas.png` | Salas | Pendiente: requiere cuenta de administrador de dev |
+| `ui-11-sala-formulario.png` | Nueva sala | Pendiente: requiere cuenta de administrador de dev |
+| `ui-12-equipos.png` | Equipos | Pendiente: requiere cuenta de administrador de dev |
+| `ui-13-equipo-detalle.png` | Detalle del equipo | Pendiente: requiere cuenta de administrador de dev |
+| `ui-14-codigo-enrolamiento.png` | Código de enrolamiento | Pendiente: requiere cuenta de administrador y un equipo por enrolar |
+| `ui-15-accesos.png` | Accesos | Pendiente: requiere cuenta de administrador de dev |
+| `ui-16-forzar-cierre.png` | Forzar cierre | Pendiente: requiere cuenta de administrador y una sesión activa |
+| `ui-17-404.png` | Página no encontrada | Incluida |
+| `ui-18-verificar-correo.png` | Verificar correo | Incluida |
+| `ui-19-recuperar-contrasena.png` | Recuperar contraseña | Incluida |
+
+> Nota: al 28/11/2026 el entorno de dev aún mostraba «Pantalla pendiente de diseño» en Verificar correo y Recuperar contraseña (sin ST-UI-01 desplegado). Las capturas 01, 02, 03, 18 y 19 se tomaron en la versión local de `develop` (`664a3cb`); conviene repetirlas cuando dev se actualice.
