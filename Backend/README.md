@@ -63,8 +63,8 @@ reutiliza los equipos existentes y aborta si encuentra un conflicto.
 
 Para BE-19b, configura `RATE_LIMIT_ENABLED=false` temporalmente en el servicio **dev** de Render
 (exactamente `false`, sin comillas ni espacios: con otro valor la API no arranca y Render sigue
-sirviendo la versión anterior con el límite encendido) y comprueba que el despliegue esté activo
-con `MACHINE_AUTH_MODE=signature`. Usa el mismo origen
+sirviendo la versión anterior con el límite encendido) y comprueba que el despliegue esté activo.
+Desde SEC-14 la API solo acepta equipos con firma. Usa el mismo origen
 que `PUBLIC_API_BASE_URL` y un reloj sincronizado. Ejemplo desde la misma terminal:
 
 ```powershell

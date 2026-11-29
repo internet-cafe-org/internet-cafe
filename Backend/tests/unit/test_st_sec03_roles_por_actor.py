@@ -122,7 +122,7 @@ def test_el_equipo_solo_lee_nombre_y_codigo_del_estudiante() -> None:
 
 def test_la_web_no_lee_la_clave_ni_la_credencial_del_equipo() -> None:
     privs = _privilegios("svc_web", "machines")
-    for columna in ("public_key_jwk", "key_thumbprint", "credential_hash"):
+    for columna in ("public_key_jwk", "key_thumbprint"):
         assert columna not in privs
 
 

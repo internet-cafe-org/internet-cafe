@@ -135,7 +135,7 @@ PROHIBIDAS = [
     ("svc_machine", "SELECT password_hash FROM app.users WHERE false"),
     ("svc_machine", "SELECT email_ct FROM app.users WHERE false"),
     ("svc_machine", "UPDATE app.users SET status = 'blocked' WHERE false"),
-    ("svc_web", "SELECT credential_hash FROM app.machines WHERE false"),
+    ("svc_web", "SELECT key_thumbprint FROM app.machines WHERE false"),
     ("svc_web", "UPDATE app.machines SET status = 'disabled' WHERE false"),
     ("svc_jobs", "SELECT id FROM app.users WHERE false"),
     # audit_log solo admite inserciones

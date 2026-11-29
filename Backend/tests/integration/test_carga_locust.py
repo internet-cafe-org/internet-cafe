@@ -39,7 +39,6 @@ async def test_carga_con_identidades_firmadas(sesiones, tmp_path, monkeypatch):
 
     origen = "http://test"
     monkeypatch.setitem(app.dependency_overrides, obtener_base_datos, obtener_sesion)
-    monkeypatch.setattr(settings, "machine_auth_mode", "signature")
     monkeypatch.setattr(settings, "public_api_base_url", origen)
     monkeypatch.setattr(settings, "rate_limit_enabled", False)
 
