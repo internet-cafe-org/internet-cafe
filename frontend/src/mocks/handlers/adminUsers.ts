@@ -2,14 +2,12 @@
  * Simulación de la gestión de usuarios para ver W-13 en desarrollo (ST-UI-03).
  *
  * Solo se activa con `VITE_MOCK_ADMIN=true` (ver `mocks/browser.ts`): entra como un
- * administrador ficticio y responde `GET` y `PATCH /admin/users`. Sin esa variable el modo
+ * administrador ficticio y responde `GET` y `PATCH /admin/users'. Sin esa variable el modo
  * desarrollo no cambia. Las pruebas no la usan: registran sus propios handlers.
  * Todos los datos son ficticios.
  */
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
-
-const API_URL = 'http://localhost:8000'
 
 type AdminUser = components['schemas']['AdminUser']
 
@@ -91,7 +89,7 @@ function publico(usuario: UsuarioSimulado): AdminUser {
 }
 
 export const adminUsersHandlers = [
-  http.post(`${API_URL}/api/v1/auth/refresh`, () =>
+  http.post('*/api/v1/auth/refresh', () =>
     HttpResponse.json(
       { access_token: TOKEN_ADMIN, token_type: 'bearer', expires_in: 600 },
       { headers: { 'Cache-Control': 'no-store' } },
@@ -100,7 +98,7 @@ export const adminUsersHandlers = [
 
   http.get('*/api/v1/me', () => HttpResponse.json(publico(usuarios[0]!))),
 
-  http.get(`${API_URL}/api/v1/admin/users`, ({ request }) => {
+  http.get('*/api/v1/admin/users', ({ request }) => {
     const url = new URL(request.url)
     const email = url.searchParams.get('email')?.trim().toLowerCase()
     const codigo = url.searchParams.get('student_code')?.trim()
@@ -117,7 +115,7 @@ export const adminUsersHandlers = [
     })
   }),
 
-  http.patch(`${API_URL}/api/v1/admin/users/:id`, async ({ params, request }) => {
+  http.patch('*/api/v1/admin/users/:id', async ({ params, request }) => {
     const usuario = usuarios.find((u) => u.id === params.id)
     if (!usuario) {
       return HttpResponse.json(
