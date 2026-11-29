@@ -15,7 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import obtener_base_datos
+from app.database import fijar_contexto_rls, obtener_base_datos
 from app.jwt import InvalidTokenError, TokenExpiredError, verify_access_token
 from app.models import Machine, MachineStatus, UserRole
 from app.security import firma
@@ -50,8 +50,12 @@ def _error(status: int, code: str) -> HTTPException:
 
 async def require_user(
     credenciales: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: AsyncSession = Depends(obtener_base_datos),
 ) -> CurrentUser:
-    """Exige un access token válido en Authorization: Bearer."""
+    """Exige un access token válido en Authorization: Bearer.
+
+    Con el token validado fija ``app.user_id`` para la RLS (ST-SEC-05).
+    """
     if credenciales is None:
         raise _error(401, "AUTH_INVALID_CREDENTIALS")
     try:
@@ -62,9 +66,11 @@ async def require_user(
         raise _error(401, "AUTH_INVALID_CREDENTIALS") from None
 
     try:
-        return CurrentUser(id=uuid.UUID(claims["sub"]), role=UserRole(claims["role"]))
+        usuario = CurrentUser(id=uuid.UUID(claims["sub"]), role=UserRole(claims["role"]))
     except ValueError:
         raise _error(401, "AUTH_INVALID_CREDENTIALS") from None
+    await fijar_contexto_rls(db, user_id=usuario.id)
+    return usuario
 
 
 async def require_admin(usuario: CurrentUser = Depends(require_user)) -> CurrentUser:
@@ -118,4 +124,6 @@ async def require_machine(
         raise _error(403, "MACHINE_DISABLED")
     if machine.status != MachineStatus.active:
         raise _error(401, "MACHINE_SIGNATURE_INVALID")
+    # Equipo autenticado: la RLS lo limita a sus filas (ST-SEC-05, SRS §12.8)
+    await fijar_contexto_rls(db, machine_id=machine.id)
     return machine
