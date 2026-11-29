@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2600" height="2580" viewBox="0 0 2600 2580" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">W-13 · Usuarios · Claro y oscuro (ST-UI-03)</title>
+  <desc id="desc">Wireframe de la pantalla de usuarios del panel de administración: búsqueda exacta por correo o código, tabla con rol y estado, acciones de bloqueo y rol, diálogo de confirmación de bloqueo y estados vacío, cargando y error. Datos ficticios.</desc>
+  <style>
+    text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: var(--texto); }
+    .claro {
+      --fondo: #F5F8FC; --superficie: #FFFFFF; --interior: #F5F8FC; --texto: #233E60;
+      --secundario: #61738B; --borde: #DCE4EF; --accion: #2563EB; --accion-suave: #E8F0FE;
+      --exito: #157347; --exito-suave: #E7F4EC; --error: #B42335; --error-suave: #FBEAEC;
+      --aviso: #9A6700; --aviso-suave: #FFF4D6; --velo: rgba(35, 62, 96, 0.35);
+    }
+    .oscuro {
+      --fondo: #0F1729; --superficie: #1A2638; --interior: #0F1729; --texto: #E7EDF6;
+      --secundario: #A2B0C4; --borde: #334155; --accion: #2563EB; --accion-suave: #1E3A6E;
+      --exito: #7BDCB0; --exito-suave: #12352A; --error: #FFADB5; --error-suave: #4A1C24;
+      --aviso: #F5C04A; --aviso-suave: #3D3110; --velo: rgba(0, 0, 0, 0.55);
+    }
+    .t-12 { font-size: 12px; } .t-13 { font-size: 13px; } .t-14 { font-size: 14px; }
+    .t-18 { font-size: 18px; font-weight: 600; } .t-26 { font-size: 26px; font-weight: 600; }
+    .fuerte { font-weight: 600; } .sec { fill: var(--secundario); } .blanco { fill: #FFFFFF; }
+    .err { fill: var(--error); } .ok { fill: var(--exito); } .acc { fill: var(--accion); }
+    .av { fill: var(--aviso); }
+  </style>
+
+  <defs>
+    <!-- Estructura común: barra superior y menú lateral (igual que Salas, Equipos y Accesos) -->
+    <symbol id="marco" viewBox="0 0 1240 780" width="1240" height="780">
+      <rect width="1240" height="780" fill="var(--fondo)"/>
+      <rect width="1240" height="56" fill="var(--superficie)"/>
+      <line x1="0" y1="56" x2="1240" y2="56" stroke="var(--borde)"/>
+      <rect x="20" y="14" width="28" height="28" rx="6" fill="var(--accion-suave)"/>
+      <text x="58" y="27" class="t-14 fuerte">Acceso universitario</text>
+      <text x="58" y="43" class="t-12 sec">Registro de equipos · QR</text>
+      <rect x="1000" y="16" width="110" height="24" rx="12" fill="var(--accion-suave)"/>
+      <text x="1015" y="32" class="t-12 acc">• Administración</text>
+      <circle cx="1200" cy="28" r="14" fill="var(--interior)" stroke="var(--borde)"/>
+      <text x="1191" y="32" class="t-12">AD</text>
+      <rect x="0" y="57" width="190" height="723" fill="var(--superficie)"/>
+      <line x1="190" y1="57" x2="190" y2="780" stroke="var(--borde)"/>
+      <text x="20" y="92" class="t-12 sec fuerte">GESTIÓN DE ACCESO</text>
+      <text x="36" y="124" class="t-13">Salas</text>
+      <text x="36" y="156" class="t-13">Equipos</text>
+      <text x="36" y="188" class="t-13">Accesos</text>
+      <rect x="12" y="203" width="166" height="30" rx="6" fill="var(--accion-suave)"/>
+      <text x="36" y="223" class="t-13 acc fuerte">Usuarios</text>
+      <text x="20" y="750" class="t-12 sec">Acciones auditadas</text>
+    </symbol>
+
+    <!-- Lámina 1: lista con búsqueda exacta -->
+    <symbol id="lista" viewBox="0 0 1240 780" width="1240" height="780">
+      <use href="#marco"/>
+      <text x="220" y="88" class="t-12 sec">Administración  /  Usuarios</text>
+      <text x="220" y="122" class="t-26">Usuarios</text>
+      <text x="220" y="146" class="t-13 sec">Busca cuentas, bloquéalas o desbloquéalas y cambia su rol.</text>
+
+      <rect x="220" y="166" width="1000" height="44" rx="8" fill="var(--exito-suave)" stroke="var(--exito)"/>
+      <text x="240" y="186" class="t-13 ok fuerte">✓ Cambios guardados</text>
+      <text x="240" y="202" class="t-12">La cuenta quedó bloqueada.</text>
+
+      <rect x="220" y="224" width="1000" height="536" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="244" y="256" class="t-18">Buscar usuario</text>
+      <text x="244" y="284" class="t-12 fuerte">Buscar por</text>
+      <rect x="244" y="292" width="190" height="40" rx="8" fill="var(--interior)" stroke="var(--borde)"/>
+      <text x="258" y="317" class="t-14">Correo  ▾</text>
+      <text x="450" y="284" class="t-12 fuerte">Correo exacto</text>
+      <rect x="450" y="292" width="500" height="40" rx="8" fill="var(--interior)" stroke="var(--accion)" stroke-width="2"/>
+      <text x="464" y="317" class="t-14">ana.perez@universidad.edu</text>
+      <rect x="966" y="294" width="100" height="36" rx="8" fill="var(--accion)"/>
+      <text x="990" y="317" class="t-13 blanco fuerte">⌕ Buscar</text>
+      <rect x="1076" y="294" width="90" height="36" rx="8" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1098" y="317" class="t-13 fuerte">Limpiar</text>
+      <text x="244" y="354" class="t-12 sec">La búsqueda es exacta: escribe el correo o el código completo. Una parte no encuentra resultados.</text>
+
+      <line x1="244" y1="378" x2="1196" y2="378" stroke="var(--borde)"/>
+      <text x="252" y="398" class="t-12 sec fuerte">Usuario</text>
+      <text x="532" y="398" class="t-12 sec fuerte">Código</text>
+      <text x="652" y="398" class="t-12 sec fuerte">Rol</text>
+      <text x="772" y="398" class="t-12 sec fuerte">Estado</text>
+      <text x="922" y="398" class="t-12 sec fuerte">Creado</text>
+      <text x="1042" y="398" class="t-12 sec fuerte">Acciones</text>
+      <line x1="244" y1="410" x2="1196" y2="410" stroke="var(--borde)"/>
+
+      <!-- Fila: propia cuenta (acciones sobre sí mismo deshabilitadas) -->
+      <text x="252" y="434" class="t-13 fuerte">Admin de Prueba</text>
+      <text x="252" y="451" class="t-12 sec">admin@universidad.edu · Tu cuenta</text>
+      <text x="532" y="440" class="t-13">********</text>
+      <rect x="652" y="426" width="104" height="22" rx="11" fill="var(--accion-suave)"/>
+      <text x="664" y="441" class="t-12 acc fuerte">Administrador</text>
+      <rect x="772" y="426" width="60" height="22" rx="11" fill="var(--accion-suave)"/>
+      <text x="784" y="441" class="t-12 acc fuerte">Activo</text>
+      <text x="922" y="440" class="t-12">2 nov 2026</text>
+      <g opacity="0.45">
+        <rect x="1042" y="425" width="72" height="26" rx="6" fill="var(--error-suave)" stroke="var(--error)"/>
+        <text x="1052" y="442" class="t-12 err fuerte">Bloquear</text>
+        <rect x="1120" y="425" width="72" height="26" rx="6" fill="var(--superficie)" stroke="var(--borde)"/>
+        <text x="1128" y="442" class="t-12 fuerte">Quitar rol</text>
+      </g>
+      <line x1="244" y1="466" x2="1196" y2="466" stroke="var(--borde)"/>
+
+      <!-- Fila: estudiante activo -->
+      <text x="252" y="490" class="t-13 fuerte">Ana Pérez</text>
+      <text x="252" y="507" class="t-12 sec">ana.perez@universidad.edu</text>
+      <text x="532" y="496" class="t-13">2021****34</text>
+      <rect x="652" y="482" width="84" height="22" rx="11" fill="var(--interior)"/>
+      <text x="664" y="497" class="t-12 sec fuerte">Estudiante</text>
+      <rect x="772" y="482" width="60" height="22" rx="11" fill="var(--accion-suave)"/>
+      <text x="784" y="497" class="t-12 acc fuerte">Activo</text>
+      <text x="922" y="496" class="t-12">20 nov 2026</text>
+      <rect x="1042" y="481" width="72" height="26" rx="6" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="1052" y="498" class="t-12 err fuerte">Bloquear</text>
+      <rect x="1120" y="481" width="72" height="26" rx="6" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1126" y="498" class="t-12 fuerte">Hacer admin</text>
+      <line x1="244" y1="522" x2="1196" y2="522" stroke="var(--borde)"/>
+
+      <!-- Fila: estudiante bloqueado -->
+      <text x="252" y="546" class="t-13 fuerte">Luis Gómez</text>
+      <text x="252" y="563" class="t-12 sec">luis.gomez@universidad.edu</text>
+      <text x="532" y="552" class="t-13">2022****07</text>
+      <rect x="652" y="538" width="84" height="22" rx="11" fill="var(--interior)"/>
+      <text x="664" y="553" class="t-12 sec fuerte">Estudiante</text>
+      <rect x="772" y="538" width="84" height="22" rx="11" fill="var(--error-suave)"/>
+      <text x="784" y="553" class="t-12 err fuerte">Bloqueado</text>
+      <text x="922" y="552" class="t-12">18 nov 2026</text>
+      <rect x="1042" y="537" width="90" height="26" rx="6" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1052" y="554" class="t-12 fuerte">Desbloquear</text>
+      <line x1="244" y1="578" x2="1196" y2="578" stroke="var(--borde)"/>
+
+      <!-- Fila: pendiente de verificación -->
+      <text x="252" y="602" class="t-13 fuerte">Sara Ríos</text>
+      <text x="252" y="619" class="t-12 sec">sara.rios@universidad.edu</text>
+      <text x="532" y="608" class="t-13">2024****51</text>
+      <rect x="652" y="594" width="84" height="22" rx="11" fill="var(--interior)"/>
+      <text x="664" y="609" class="t-12 sec fuerte">Estudiante</text>
+      <rect x="772" y="594" width="140" height="22" rx="11" fill="var(--aviso-suave)"/>
+      <text x="784" y="609" class="t-12 av fuerte">Pendiente de verificación</text>
+      <text x="922" y="608" class="t-12">27 nov 2026</text>
+      <rect x="1042" y="593" width="72" height="26" rx="6" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="1052" y="610" class="t-12 err fuerte">Bloquear</text>
+      <rect x="1120" y="593" width="72" height="26" rx="6" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1126" y="610" class="t-12 fuerte">Hacer admin</text>
+      <line x1="244" y1="634" x2="1196" y2="634" stroke="var(--borde)"/>
+
+      <text x="244" y="680" class="t-12 sec">Mostrando 1–4 de 45 · 20 por página</text>
+      <rect x="1006" y="662" width="88" height="32" rx="8" fill="var(--superficie)" stroke="var(--borde)" opacity="0.5"/>
+      <text x="1024" y="683" class="t-13 fuerte" opacity="0.5">Anterior</text>
+      <rect x="1102" y="662" width="94" height="32" rx="8" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1120" y="683" class="t-13 fuerte">Siguiente</text>
+      <text x="244" y="740" class="t-12 sec">Horas en la zona horaria de la universidad · Datos ficticios</text>
+    </symbol>
+
+    <!-- Lámina 2: diálogo de confirmación del bloqueo (RN-12) -->
+    <symbol id="dialogo" viewBox="0 0 1240 780" width="1240" height="780">
+      <use href="#lista"/>
+      <rect width="1240" height="780" fill="var(--velo)"/>
+      <rect x="380" y="200" width="480" height="330" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="404" y="240" class="t-18 err">¿Bloquear esta cuenta?</text>
+      <text x="404" y="270" class="t-14 fuerte">Ana Pérez</text>
+      <text x="404" y="288" class="t-13 sec">ana.perez@universidad.edu</text>
+      <rect x="404" y="306" width="432" height="96" rx="8" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="420" y="330" class="t-13 err fuerte">⚠ Esta acción corta el acceso de inmediato</text>
+      <text x="420" y="352" class="t-12">Se cerrarán sus sesiones web y su acceso activo en un</text>
+      <text x="420" y="370" class="t-12">computador, y no podrá iniciar sesión hasta que lo</text>
+      <text x="420" y="388" class="t-12">desbloquees.</text>
+      <text x="404" y="430" class="t-12 sec">Acción auditada. Esc o «Cancelar» cierran sin cambios.</text>
+      <rect x="610" y="470" width="96" height="36" rx="8" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="630" y="493" class="t-13 fuerte">Cancelar</text>
+      <rect x="716" y="470" width="120" height="36" rx="8" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="726" y="493" class="t-13 err fuerte">Bloquear cuenta</text>
+    </symbol>
+
+    <!-- Lámina 3: estados del módulo -->
+    <symbol id="estados" viewBox="0 0 1240 780" width="1240" height="780">
+      <use href="#marco"/>
+      <text x="220" y="88" class="t-12 sec">Administración  /  Usuarios</text>
+      <text x="220" y="122" class="t-26">Usuarios · Estados del módulo</text>
+      <text x="220" y="146" class="t-13 sec">Vacío, cargando y error. Ejemplo de diseño.</text>
+
+      <rect x="220" y="170" width="490" height="250" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="244" y="200" class="t-13 fuerte">Búsqueda sin resultados</text>
+      <circle cx="465" cy="260" r="22" fill="var(--interior)" stroke="var(--borde)"/>
+      <text x="456" y="266" class="t-18 sec">☺</text>
+      <text x="320" y="310" class="t-13 sec">No hay ningún usuario con ese dato exacto.</text>
+      <rect x="400" y="330" width="130" height="34" rx="8" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="414" y="352" class="t-13 fuerte">Limpiar búsqueda</text>
+
+      <rect x="730" y="170" width="490" height="250" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="754" y="200" class="t-13 fuerte">Cargando</text>
+      <rect x="754" y="226" width="440" height="16" rx="4" fill="var(--interior)"/>
+      <rect x="754" y="256" width="380" height="16" rx="4" fill="var(--interior)"/>
+      <rect x="754" y="286" width="410" height="16" rx="4" fill="var(--interior)"/>
+      <text x="754" y="330" class="t-13 sec">Cargando usuarios…</text>
+
+      <rect x="220" y="440" width="1000" height="110" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="244" y="470" class="t-13 fuerte">Error al cargar</text>
+      <rect x="244" y="484" width="952" height="50" rx="8" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="262" y="505" class="t-13 err fuerte">No se pudo cargar la lista</text>
+      <text x="262" y="523" class="t-12">Inténtalo de nuevo en unos minutos.</text>
+      <rect x="1086" y="493" width="96" height="32" rx="8" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="1104" y="514" class="t-13 fuerte">Reintentar</text>
+
+      <rect x="220" y="570" width="1000" height="110" rx="12" fill="var(--superficie)" stroke="var(--borde)"/>
+      <text x="244" y="600" class="t-13 fuerte">Error al guardar (en el diálogo)</text>
+      <rect x="244" y="614" width="952" height="50" rx="8" fill="var(--error-suave)" stroke="var(--error)"/>
+      <text x="262" y="635" class="t-13 err fuerte">No se pudo completar la acción</text>
+      <text x="262" y="653" class="t-12">No puedes quitarte el rol ni desactivar tu propia cuenta. (409 de la API)</text>
+    </symbol>
+  </defs>
+
+  <rect width="2600" height="2580" fill="#3A3A3A"/>
+  <g class="claro"><use href="#lista" x="40" y="40"/></g>
+  <g class="oscuro"><use href="#lista" x="1320" y="40"/></g>
+  <g class="claro"><use href="#dialogo" x="40" y="900"/></g>
+  <g class="oscuro"><use href="#dialogo" x="1320" y="900"/></g>
+  <g class="claro"><use href="#estados" x="40" y="1760"/></g>
+  <g class="oscuro"><use href="#estados" x="1320" y="1760"/></g>
+</svg>
