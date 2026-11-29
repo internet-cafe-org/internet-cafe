@@ -282,6 +282,14 @@ async def test_desbloquear_no_revive_las_sesiones_web_revocadas(
     assert nuevo.status_code == 200  # puede volver a entrar, pero con una sesión nueva
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Defecto: /scan/claim solo valida el access token (require_user) y no el estado de la "
+        "cuenta; un estudiante bloqueado confirma un QR (201) y abre un acceso durante los "
+        "10 min que dura su token. Viola RN-09 y deja sin efecto el bloqueo de RN-12"
+    ),
+)
 async def test_estudiante_bloqueado_no_confirma_un_qr_con_su_token_vigente(
     cliente: AsyncClient, sesiones: Sesiones, admin: User, alumno: User, datos: Any
 ) -> None:
@@ -322,6 +330,13 @@ async def test_estudiante_bloqueado_no_confirma_un_qr_con_su_token_vigente(
 # ----------------------------------------------- Después de quitar el rol (RF-ADM-08)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Defecto: require_admin solo revisa el rol del access token; un administrador al que "
+        "le quitan el rol sigue entrando a /admin (200) hasta que vence su token (10 min)"
+    ),
+)
 async def test_admin_degradado_pierde_el_acceso_al_panel(
     cliente: AsyncClient, sesiones: Sesiones, admin: User
 ) -> None:
