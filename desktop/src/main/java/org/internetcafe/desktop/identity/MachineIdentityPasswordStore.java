@@ -16,6 +16,10 @@ public final class MachineIdentityPasswordStore {
     this.protectedFile = protectedFile;
   }
 
+  public Path location() {
+    return protectedFile.location();
+  }
+
   public static MachineIdentityPasswordStore underLocalAppData(SecretProtector protector)
       throws IOException {
     String localAppData = System.getenv("LOCALAPPDATA");

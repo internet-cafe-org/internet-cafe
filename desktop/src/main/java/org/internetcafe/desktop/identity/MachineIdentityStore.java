@@ -61,6 +61,10 @@ public final class MachineIdentityStore {
     this.password = password.clone();
   }
 
+  public Path location() {
+    return keyStorePath;
+  }
+
   public static MachineIdentityStore underProgramData(char[] password) throws IOException {
     String programData = System.getenv("ProgramData");
     if (programData == null || programData.isBlank()) {
@@ -114,7 +118,6 @@ public final class MachineIdentityStore {
     if (!Files.exists(keyStorePath)) {
       throw new java.nio.file.NoSuchFileException(keyStorePath.toString());
     }
-    applyAcl(keyStorePath, false);
     return load();
   }
 

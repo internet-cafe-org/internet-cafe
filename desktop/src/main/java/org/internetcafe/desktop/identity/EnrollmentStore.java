@@ -20,6 +20,10 @@ public final class EnrollmentStore {
     this.protectedFile = protectedFile;
   }
 
+  public Path location() {
+    return protectedFile.location();
+  }
+
   public static EnrollmentStore underLocalAppData(SecretProtector protector) throws IOException {
     String localAppData = System.getenv("LOCALAPPDATA");
     if (localAppData == null || localAppData.isBlank()) {

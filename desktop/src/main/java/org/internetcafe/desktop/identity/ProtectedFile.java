@@ -19,6 +19,10 @@ public final class ProtectedFile {
     this.protector = protector;
   }
 
+  public Path location() {
+    return path;
+  }
+
   public byte[] read() throws IOException, GeneralSecurityException {
     byte[] ciphertext = Files.readAllBytes(path);
     try {

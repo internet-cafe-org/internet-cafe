@@ -17,6 +17,7 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.internetcafe.desktop.contract.EnrollmentResponse;
 import org.internetcafe.desktop.identity.EnrollmentStore;
+import org.internetcafe.desktop.identity.IdentityLoadException;
 import org.internetcafe.desktop.identity.MachineIdentity;
 import org.internetcafe.desktop.identity.MachineIdentityPasswordStore;
 import org.internetcafe.desktop.identity.MachineIdentityStore;
@@ -72,8 +73,7 @@ public class Main extends Application {
           | GeneralSecurityException
           | IllegalArgumentException
           | IllegalStateException exception) {
-        LOG.warning(
-            "Machine identity could not be loaded: " + exception.getClass().getSimpleName());
+        LOG.warning("Machine identity could not be loaded: " + exception.getMessage());
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("Equipo no disponible");
         alert.setHeaderText("No se pudo cargar la identidad enrolada");
@@ -386,35 +386,61 @@ public class Main extends Application {
   }
 
   private EnrolledMachine loadEnrolledMachine() throws IOException, GeneralSecurityException {
-    WindowsDpapiProtector protector = new WindowsDpapiProtector();
-    EnrollmentResponse enrollment = EnrollmentStore.underLocalAppData(protector).load();
-    char[] password = MachineIdentityPasswordStore.underLocalAppData(protector).loadExisting();
-    MachineIdentity identity;
+    String step = "inicializar-proteccion";
+    java.nio.file.Path path = null;
     try {
-      identity = MachineIdentityStore.underProgramData(password).loadExisting();
-    } finally {
-      Arrays.fill(password, '\0');
+      WindowsDpapiProtector protector = new WindowsDpapiProtector();
+
+      step = "leer-enrolamiento";
+      EnrollmentStore enrollmentStore = EnrollmentStore.underLocalAppData(protector);
+      path = enrollmentStore.location();
+      EnrollmentResponse enrollment = enrollmentStore.load();
+
+      step = "leer-contrasena";
+      MachineIdentityPasswordStore passwordStore =
+          MachineIdentityPasswordStore.underLocalAppData(protector);
+      path = passwordStore.location();
+      char[] password = passwordStore.loadExisting();
+
+      MachineIdentity identity;
+      try {
+        step = "abrir-keystore";
+        MachineIdentityStore identityStore = MachineIdentityStore.underProgramData(password);
+        path = identityStore.location();
+        identity = identityStore.loadExisting();
+      } finally {
+        Arrays.fill(password, '\0');
+      }
+
+      step = "validar-enrolamiento";
+      path = null;
+      if (enrollment.keyid() == null
+          || !identity.publicJwk().matchesThumbprint(enrollment.keyid())) {
+        throw new GeneralSecurityException("Stored enrollment does not match the machine identity");
+      }
+      if (enrollment.code() == null || enrollment.code().isBlank()) {
+        throw new IOException("Stored enrollment is missing the machine code");
+      }
+      if (enrollment.lab() == null || enrollment.lab().isBlank()) {
+        throw new IOException("Stored enrollment is missing the room");
+      }
+      MachineMode mode;
+      try {
+        mode = MachineMode.valueOf(enrollment.mode().toUpperCase(java.util.Locale.ROOT));
+      } catch (NullPointerException | IllegalArgumentException exception) {
+        throw new IOException("Stored enrollment contains an invalid machine mode", exception);
+      }
+      return new EnrolledMachine(
+          enrollment.code(),
+          enrollment.lab(),
+          mode,
+          new RequestSigner(identity.privateKey(), identity.publicJwk()));
+    } catch (IOException
+        | GeneralSecurityException
+        | IllegalArgumentException
+        | IllegalStateException exception) {
+      throw new IdentityLoadException(step, path, exception);
     }
-    if (enrollment.keyid() == null || !identity.publicJwk().matchesThumbprint(enrollment.keyid())) {
-      throw new GeneralSecurityException("Stored enrollment does not match the machine identity");
-    }
-    if (enrollment.code() == null || enrollment.code().isBlank()) {
-      throw new IOException("Stored enrollment is missing the machine code");
-    }
-    if (enrollment.lab() == null || enrollment.lab().isBlank()) {
-      throw new IOException("Stored enrollment is missing the room");
-    }
-    MachineMode mode;
-    try {
-      mode = MachineMode.valueOf(enrollment.mode().toUpperCase(java.util.Locale.ROOT));
-    } catch (NullPointerException | IllegalArgumentException exception) {
-      throw new IOException("Stored enrollment contains an invalid machine mode", exception);
-    }
-    return new EnrolledMachine(
-        enrollment.code(),
-        enrollment.lab(),
-        mode,
-        new RequestSigner(identity.privateKey(), identity.publicJwk()));
   }
 
   private record EnrolledMachine(
