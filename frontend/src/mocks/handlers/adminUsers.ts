@@ -12,6 +12,7 @@ import type { components } from '@/api/schema'
 type AdminUser = components['schemas']['AdminUser']
 
 const ADMIN_ID = '0192f0c4-0000-7000-8000-0000000000ad'
+const CUENTA_PROTEGIDA_ID = '0192f0c4-0000-7000-8000-000000000409'
 
 /** Base64url de un texto UTF-8, como lo espera `decodeJwtPayload`. */
 function base64url(texto: string): string {
@@ -73,7 +74,21 @@ const usuarios: UsuarioSimulado[] = [
     status: 'pending_verification',
     created_at: '2026-11-27T09:10:00Z',
   },
+  {
+    // Cualquier cambio sobre esta cuenta responde 409, para ver el error en el diálogo.
+    id: CUENTA_PROTEGIDA_ID,
+    email: 'protegida@universidad.edu.co',
+    full_name: 'Cuenta protegida',
+    student_code_masked: '2020****99',
+    codigo: '2020000099',
+    role: 'student',
+    status: 'active',
+    created_at: '2026-11-01T08:00:00Z',
+  },
 ]
+
+/** Buscar este correo simula una caída de la API, para ver el error de carga. */
+const CORREO_ERROR = 'error@universidad.edu.co'
 
 /** Lo que devuelve la API: sin el código completo. */
 function publico(usuario: UsuarioSimulado): AdminUser {
@@ -102,6 +117,18 @@ export const adminUsersHandlers = [
     const url = new URL(request.url)
     const email = url.searchParams.get('email')?.trim().toLowerCase()
     const codigo = url.searchParams.get('student_code')?.trim()
+    if (email === CORREO_ERROR) {
+      return HttpResponse.json(
+        {
+          type: 'about:blank',
+          title: 'Error interno',
+          status: 500,
+          code: 'INTERNAL_ERROR',
+          detail: 'Inténtalo de nuevo en unos minutos.',
+        },
+        { status: 500 },
+      )
+    }
     const limit = Number(url.searchParams.get('limit') ?? 20)
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const filtrados = usuarios.filter(
@@ -130,11 +157,11 @@ export const adminUsersHandlers = [
       )
     }
     const cambios = (await request.json()) as components['schemas']['UserPatch']
-    if (
+    const autocambio =
       usuario.id === ADMIN_ID &&
       ((cambios.role && cambios.role !== 'admin') ||
         (cambios.status && cambios.status !== 'active'))
-    ) {
+    if (autocambio || usuario.id === CUENTA_PROTEGIDA_ID) {
       return HttpResponse.json(
         {
           type: 'about:blank',
