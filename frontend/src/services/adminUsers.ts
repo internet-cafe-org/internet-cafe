@@ -25,7 +25,7 @@ export interface AdminUsersQuery {
   offset?: number
 }
 
-/** Lista usuarios; con correo o código hace una búsqueda exacta (RF-ADM-05). */
+/** Lista usuarios; con correo o código hace una búsqueda exacta (RF-ADM-08). */
 export async function getAdminUsers(query: AdminUsersQuery = {}): Promise<AdminUsersPage> {
   const { data } = await api.GET('/api/v1/admin/users', {
     params: {
@@ -37,17 +37,24 @@ export async function getAdminUsers(query: AdminUsersQuery = {}): Promise<AdminU
       },
     },
   })
-  return data as AdminUsersPage
+  if (!data) {
+    throw new Error('No se recibió la lista de usuarios.')
+  }
+  return data
 }
 
 /**
  * Cambia el rol o el estado de un usuario. Bloquear revoca sus sesiones web y cierra su
- * acceso activo (RN-12); la API rechaza con 409 que un administrador se cambie a sí mismo.
+ * acceso activo (RN-12); activar una cuenta pendiente es la activación manual (RF-AUT-04).
+ * La API rechaza con 409 que un administrador se cambie a sí mismo.
  */
 export async function updateAdminUser(userId: string, patch: UserPatch): Promise<AdminUser> {
   const { data } = await api.PATCH('/api/v1/admin/users/{id}', {
     params: { path: { id: userId } },
     body: patch,
   })
-  return data as AdminUser
+  if (!data) {
+    throw new Error('No se recibió el usuario actualizado.')
+  }
+  return data
 }
