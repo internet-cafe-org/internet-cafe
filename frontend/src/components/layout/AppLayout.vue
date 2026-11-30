@@ -27,6 +27,7 @@ const navItems = computed<NavItem[]>(() => {
       { label: 'Salas', routeName: 'admin-labs', icon: 'pi pi-table' },
       { label: 'Equipos', routeName: 'admin-machines', icon: 'pi pi-desktop' },
       { label: 'Accesos', routeName: 'admin-sessions', icon: 'pi pi-history' },
+      { label: 'Usuarios', routeName: 'admin-users', icon: 'pi pi-users' },
     ]
   }
 

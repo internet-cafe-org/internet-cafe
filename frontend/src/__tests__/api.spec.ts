@@ -20,11 +20,7 @@ afterEach(() => {
 describe('Integración del cliente API con MSW', () => {
   it('crea correctamente un desafío para una máquina', async () => {
     const { data, error } = await api.POST('/api/v1/machine/challenges', {
-      params: {
-        header: {
-          'x-machine-code': 'TEST-MACHINE-001',
-        },
-      },
+      headers: { 'x-machine-code': 'TEST-MACHINE-001' },
     })
 
     expect(error).toBeUndefined()
@@ -50,11 +46,7 @@ describe('Integración del cliente API con MSW', () => {
   it('convierte un error 401 en ApiError', async () => {
     await expect(
       api.POST('/api/v1/machine/challenges', {
-        params: {
-          header: {
-            'x-machine-code': 'INVALID',
-          },
-        },
+        headers: { 'x-machine-code': 'INVALID' },
       }),
     ).rejects.toMatchObject({
       name: 'ApiError',
@@ -66,11 +58,7 @@ describe('Integración del cliente API con MSW', () => {
   it('convierte un error 403 en ApiError', async () => {
     await expect(
       api.POST('/api/v1/machine/challenges', {
-        params: {
-          header: {
-            'x-machine-code': 'DISABLED',
-          },
-        },
+        headers: { 'x-machine-code': 'DISABLED' },
       }),
     ).rejects.toMatchObject({
       name: 'ApiError',
@@ -125,11 +113,7 @@ describe('Integración del cliente API con MSW', () => {
     setAccessToken('token-prueba')
 
     const { data } = await api.POST('/api/v1/machine/challenges', {
-      params: {
-        header: {
-          'x-machine-code': 'TEST-MACHINE-001',
-        },
-      },
+      headers: { 'x-machine-code': 'TEST-MACHINE-001' },
     })
 
     expect(data?.challenge_id).toBe('123e4567-e89b-12d3-a456-426614174000')
@@ -142,11 +126,7 @@ describe('Integración del cliente API con MSW', () => {
       setAccessToken('token-temporal')
 
       await api.POST('/api/v1/machine/challenges', {
-        params: {
-          header: {
-            'x-machine-code': 'TEST-MACHINE-001',
-          },
-        },
+        headers: { 'x-machine-code': 'TEST-MACHINE-001' },
       })
 
       const authenticatedCall = fetchSpy.mock.calls[fetchSpy.mock.calls.length - 1]
@@ -161,11 +141,7 @@ describe('Integración del cliente API con MSW', () => {
       clearAccessToken()
 
       await api.POST('/api/v1/machine/challenges', {
-        params: {
-          header: {
-            'x-machine-code': 'TEST-MACHINE-001',
-          },
-        },
+        headers: { 'x-machine-code': 'TEST-MACHINE-001' },
       })
 
       const unauthenticatedCall = fetchSpy.mock.calls[fetchSpy.mock.calls.length - 1]
@@ -218,11 +194,7 @@ function successfulChallengeResponse() {
 
 function createChallenge() {
   return api.POST('/api/v1/machine/challenges', {
-    params: {
-      header: {
-        'x-machine-code': 'TEST-MACHINE-001',
-      },
-    },
+    headers: { 'x-machine-code': 'TEST-MACHINE-001' },
   })
 }
 

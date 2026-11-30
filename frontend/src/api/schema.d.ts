@@ -4,7 +4,92 @@
  */
 
 export interface paths {
-    "/api/v1/registro": {
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liveness
+         * @description Responde sin tocar la base de datos. Fuera del prefijo `/api/v1`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description La API está viva. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example ok */
+                            status: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/readyz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Verifica la conexión a la base de datos. Fuera del prefijo `/api/v1`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description La base de datos responde. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example ready */
+                            status: string;
+                        };
+                    };
+                };
+                503: components["responses"]["ServiceUnavailable"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
         parameters: {
             query?: never;
             header?: never;
@@ -14,8 +99,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Registro inicial de usuario o dispositivo
-         * @description Inicia el proceso de registro devolviendo un código 202 indicando aceptación para procesamiento asíncrono.
+         * Registro de estudiante (SEC-02)
+         * @description Crea la cuenta con los datos personales cifrados (interfaz `pii`) y la contraseña en Argon2id. Con datos válidos responde **siempre 202**, también si el correo o el código ya existen; en ese caso no crea otra cuenta ni revela cuál existe (RF-AUT-01). En el MVP la cuenta queda activa (`REQUIRE_EMAIL_VERIFICATION=false`, backlog §4) y la web inicia sesión sola con `/auth/login`.
          */
         post: {
             parameters: {
@@ -27,33 +112,36 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @example 123456789 */
-                        identificacion: string;
                         /**
                          * Format: email
-                         * @example usuario@ejemplo.com
+                         * @description Correo institucional. Un dominio no permitido (`ALLOWED_EMAIL_DOMAINS`) devuelve 422.
+                         * @example ana.perez@universidad.edu.co
                          */
-                        correo: string;
-                        /** @example cliente */
-                        rol: string;
+                        email: string;
+                        /** @example 2021123434 */
+                        student_code: string;
+                        /** @example Ana Pérez */
+                        full_name: string;
+                        /** Format: password */
+                        password: string;
+                        /**
+                         * @description Aceptación explícita del tratamiento de datos.
+                         * @enum {boolean}
+                         */
+                        privacy_consent: true;
                     };
                 };
             };
             responses: {
-                /** @description Solicitud aceptada y en proceso. */
+                /** @description Solicitud aceptada. Cuerpo vacío; no revela si la cuenta ya existía. */
                 202: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": {
-                            /** @example procesando */
-                            estado?: string;
-                            /** @example Registro aceptado para procesamiento en segundo plano */
-                            mensaje?: string;
-                        };
-                    };
+                    content?: never;
                 };
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
             };
         };
         delete?: never;
@@ -62,7 +150,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/enroll": {
+    "/api/v1/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -72,8 +160,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Enrolamiento con JWK y prueba de posesión
-         * @description Valida la clave pública JSON Web Key y la prueba criptográfica de posesión.
+         * Inicio de sesión (SEC-02)
+         * @description Emite el access token ES256 (10 min, `aud = web`) y pone la cookie de refresh `__Secure-rt`. Credenciales inválidas → 401 `AUTH_INVALID_CREDENTIALS` sin distinguir si el correo existe; cuenta bloqueada por el administrador → 401 `AUTH_INVALID_CREDENTIALS`; cuenta sin verificar (solo con `REQUIRE_EMAIL_VERIFICATION=true`) → 403 `AUTH_EMAIL_NOT_VERIFIED`.
          */
         post: {
             parameters: {
@@ -85,38 +173,30 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /**
-                         * @description Estructura de clave pública JSON Web Key (RFC 7517).
-                         * @example {
-                         *       "kty": "RSA",
-                         *       "n": "...",
-                         *       "e": "AQAB"
-                         *     }
-                         */
-                        jwk: Record<string, never>;
-                        /**
-                         * @description Firma criptográfica firmada con la clave privada correspondiente.
-                         * @example eyJhbGciOiJSUzI1NiIs...
-                         */
-                        prueba_posesion: string;
+                        /** Format: email */
+                        email: string;
+                        /** Format: password */
+                        password: string;
                     };
                 };
             };
             responses: {
-                /** @description Enrolamiento completado con éxito. */
+                /** @description Sesión iniciada. */
                 200: {
                     headers: {
+                        /** @description `__Secure-rt=<refresh opaco>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=604800`. El refresh nunca viaja en el cuerpo. */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** @example enrolado */
-                            estado?: string;
-                            /** @example dev-98765 */
-                            dispositivo_id?: string;
-                        };
+                        "application/json": components["schemas"]["LoginResponse"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["ValidationError"];
+                423: components["responses"]["Locked"];
+                429: components["responses"]["TooManyRequests"];
             };
         };
         delete?: never;
@@ -125,99 +205,362 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/credencial-provisional": {
+    "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * Emisión de credencial provisional
-         * @description Entrega una credencial temporal bajo validación de seguridad previa.
+         * Renovar el access token (SEC-03a)
+         * @description Rota el refresh de la cookie (revoca el usado y emite otro en la misma familia) y devuelve un access token nuevo. Sin cookie, desconocido, revocado o reutilizado → 401 `AUTH_INVALID_CREDENTIALS`; vencido → 401 `AUTH_TOKEN_EXPIRED`. Presentar un refresh ya revocado revoca toda la familia. Responde con `Cache-Control: no-store`.
          */
-        get: {
+        post: {
             parameters: {
                 query?: never;
-                header: {
-                    "X-Device-ID": string;
+                header?: {
+                    /** @description Si viene, debe ser el origen permitido (`ALLOWED_ORIGIN`); si no, 403 `FORBIDDEN`. */
+                    Origin?: string;
                 };
                 path?: never;
-                cookie?: never;
+                cookie?: {
+                    /** @description Refresh token opaco de 256 bits; la API solo guarda su hash. */
+                    "__Secure-rt"?: string;
+                };
             };
             requestBody?: never;
             responses: {
-                /** @description Credencial provisional generada correctamente. */
+                /** @description Access token renovado. */
                 200: {
                     headers: {
+                        /** @description `__Secure-rt=<refresh opaco>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=604800`. El refresh nunca viaja en el cuerpo. */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** @example temp-token-xyz-789 */
-                            credencial_temporal?: string;
-                            /** @example 300 */
-                            expiracion_segundos?: number;
-                        };
+                        "application/json": components["schemas"]["AccessToken"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/long-poll": {
+    "/api/v1/auth/logout": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * Canal de sondeo largo (Long-Poll)
-         * @description Mantiene la conexión abierta hasta que ocurra un evento relevante para el cliente.
+         * Cerrar la sesión web (SEC-03a)
+         * @description Revoca la familia del refresh de la cookie y la borra. Idempotente: responde 204 aunque no haya cookie.
          */
-        get: {
+        post: {
             parameters: {
-                query?: {
-                    ultimo_evento_id?: string;
+                query?: never;
+                header?: {
+                    /** @description Si viene, debe ser el origen permitido (`ALLOWED_ORIGIN`); si no, 403 `FORBIDDEN`. */
+                    Origin?: string;
                 };
+                path?: never;
+                cookie?: {
+                    /** @description Refresh token opaco de 256 bits; la API solo guarda su hash. */
+                    "__Secure-rt"?: string;
+                };
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sesión cerrada. */
+                204: {
+                    headers: {
+                        /** @description Borra la cookie `__Secure-rt` (`Max-Age=0`). */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verificar correo con OTP (ST-SEC-01)
+         * @description Valida el código OTP de 6 dígitos (`verify_email`), marca el código como consumido y activa la cuenta del estudiante. Código inválido o inexistente → 400 `OTP_INVALID`; ya usado → 409 `OTP_ALREADY_USED`; expirado (>10 min) → 410 `OTP_EXPIRED`; superó 5 intentos → 429 `OTP_MAX_ATTEMPTS`.
+         */
+        post: {
+            parameters: {
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /** @example 123456 */
+                        code: string;
+                    };
+                };
+            };
             responses: {
-                /** @description Evento recibido satisfactoriamente. */
-                200: {
+                /** @description Correo verificado y cuenta activada. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["Conflict"];
+                410: components["responses"]["Gone"];
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenviar código OTP de verificación (ST-SEC-01)
+         * @description Genera un nuevo OTP de verificación (`verify_email`), invalida códigos activos anteriores y encola el correo en `email_outbox` si la cuenta está en `pending_verification`. Responde 202 sin revelar si el correo existe. Límite de máximo 3 envíos por hora por cuenta/correo (429 `RATE_LIMITED`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Solicitud aceptada. Cuerpo vacío; no revela el estado ni la existencia de la cuenta. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solicitar recuperación de contraseña con OTP (ST-SEC-01)
+         * @description Si la cuenta existe y está `active`, invalida códigos previos, genera un OTP (`reset_password`) y encola el correo en `email_outbox`. Responde siempre 202 sin revelar si el correo existe (RF-AUT-09).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Solicitud aceptada. Cuerpo vacío; no revela si el correo existe. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restablecer contraseña con OTP (ST-SEC-01)
+         * @description Valida el código OTP (`reset_password`) y la nueva contraseña (10 a 128 caracteres), actualiza el hash Argon2id, marca el OTP como consumido, revoca las sesiones web vigentes y encola el aviso `password_changed`. Código inválido → 400 `OTP_INVALID`; ya usado → 409 `OTP_ALREADY_USED`; expirado → 410 `OTP_EXPIRED`; 5 intentos → 429 `OTP_MAX_ATTEMPTS`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /** @example 123456 */
+                        code: string;
+                        /** Format: password */
+                        new_password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Contraseña restablecida y sesiones web revocadas. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["Conflict"];
+                410: components["responses"]["Gone"];
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/machine/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enrolar el equipo con su clave pública (SEC-05)
+         * @description El equipo envía el código de un solo uso, su clave pública en JWK (EC P-256, o RSA de 2048, 3072 o 4096 bits con e = 65537 para la clave no exportable del TPM, ST-SEC-04) y una prueba de posesión: la firma SHA-256 de los bytes UTF-8 de `enrollment_code` en base64url sin relleno (ECDSA en `r||s` de 64 bytes con EC; RSASSA-PKCS1-v1_5 del largo del módulo con RSA). La API valida el JWK (sin parte privada), verifica la firma, calcula la huella RFC 7638 (`keyid`), marca el código como usado, pasa el equipo a `active` y audita `machine.enroll`. No entrega ninguna credencial: el equipo firma cada petición con su clave (SEC-14). Código inexistente, usado o vencido → 401 `ENROLLMENT_CODE_INVALID`; firma inválida → 401 `MACHINE_SIGNATURE_INVALID`; JWK inválido → 422; clave ya usada por otro equipo → 409 `CONFLICT`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Código de un solo uso; vence en 24 h. */
+                        enrollment_code: string;
+                        jwk: components["schemas"]["MachineJwk"];
+                        /**
+                         * @description Firma del código en base64url sin relleno. EC P-256 → `r||s` de 64 bytes; RSA → RSASSA-PKCS1-v1_5 / SHA-256 del largo del módulo (256 bytes con 2048 bits).
+                         * @example MEUCIQ…
+                         */
+                        proof: string;
+                        hostname?: string | null;
+                        app_version?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Equipo enrolado. */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            /** @example evt-456 */
-                            evento_id?: string;
-                            /** @example sesion_autorizada */
-                            tipo?: string;
+                            /** Format: uuid */
+                            machine_id: string;
+                            /** @example LAB3-PC12 */
+                            code: string;
+                            /** @example Sala 3 · Bloque B */
+                            lab: string | null;
+                            mode: components["schemas"]["MachineMode"];
                             /**
-                             * @example {
-                             *       "terminal": "PC-05",
-                             *       "tiempo_restante": 3600
-                             *     }
+                             * @description Huella RFC 7638 del JWK (base64url de SHA-256).
+                             * @example NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs
                              */
-                            datos?: Record<string, never>;
+                            keyid: string;
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -240,9 +583,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "x-machine-code": string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -291,9 +632,7 @@ export interface paths {
                 query?: {
                     timeout?: number;
                 };
-                header: {
-                    "x-machine-code": string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -344,7 +683,7 @@ export interface paths {
         put?: never;
         /**
          * Consultar vista previa de un reto QR
-         * @description Obtiene información del equipo antes de confirmar el acceso. No consume el reto.
+         * @description Obtiene información del equipo antes de confirmar el acceso. No consume el reto. Exige el access token del estudiante; el usuario sale del token, nunca de una cabecera.
          */
         post: {
             parameters: {
@@ -380,9 +719,11 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 410: components["responses"]["Gone"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -402,7 +743,7 @@ export interface paths {
         put?: never;
         /**
          * Confirmar acceso escaneando el QR (Claim)
-         * @description Reclama el reto QR y crea la sesión de acceso para el estudiante de forma atómica.
+         * @description Reclama el reto QR y crea la sesión de acceso para el estudiante de forma atómica. Exige el access token del estudiante; el usuario sale del token, nunca de una cabecera.
          */
         post: {
             parameters: {
@@ -467,10 +808,13 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 410: components["responses"]["Gone"];
+                422: components["responses"]["ValidationError"];
+                429: components["responses"]["TooManyRequests"];
             };
         };
         delete?: never;
@@ -659,6 +1003,62 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambiar la contraseña propia (SEC-02)
+         * @description Cambia la contraseña del usuario autenticado. Exige la contraseña actual. La nueva debe tener entre 10 y 128 caracteres y ser distinta de la actual. Al cambiarla se cierran las demás sesiones web (refresh tokens); la sesión que hizo el cambio sigue abierta. Una contraseña actual incorrecta responde 401 `AUTH_CURRENT_PASSWORD_INVALID` (RF-AUT-10); un token inválido responde 401 `AUTH_INVALID_CREDENTIALS` y uno vencido 401 `AUTH_TOKEN_EXPIRED`, así que el cliente los distingue por `code` y no cierra la sesión por una contraseña mal escrita. La nueva igual a la actual o fuera de 10 a 128 caracteres responde 422 `VALIDATION_ERROR`. Límite por cuenta, 429 `RATE_LIMITED`.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: password */
+                        current_password: string;
+                        /** Format: password */
+                        new_password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Contraseña cambiada. Sin cuerpo. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["ValidationError"];
+                /** @description Demasiados intentos. Espera lo indicado en `Retry-After`. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/me/sessions": {
@@ -862,6 +1262,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/labs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Editar nombre o edificio de una sala (BE-12) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabPatch"];
+                };
+            };
+            responses: {
+                /** @description Sala actualizada. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lab"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/admin/machines": {
         parameters: {
             query?: never;
@@ -899,7 +1346,36 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Crear un equipo (BE-12) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MachineCreate"];
+                };
+            };
+            responses: {
+                /** @description Equipo creado en estado pending_enrollment. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Machine"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -921,7 +1397,7 @@ export interface paths {
         head?: never;
         /**
          * Editar sala, modo o estado de un equipo (v0.2)
-         * @description Deshabilitar un equipo (`status: disabled`) cancela sus retos pendientes y cierra su sesión abierta con `admin_forced` (RN-08). Activar un equipo que no se enroló responde 409 `CONFLICT`.
+         * @description Deshabilitar un equipo (`status: disabled`) cancela sus retos pendientes y cierra su sesión abierta con `admin_forced` (RN-08). Activar un equipo que no se enroló responde 409 `CONFLICT`; si además estaba `disabled`, queda en `pending_enrollment` para enrolarlo de nuevo.
          */
         patch: {
             parameters: {
@@ -956,6 +1432,98 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/admin/machines/{id}/enrollment-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar un código de enrolamiento (BE-13)
+         * @description Genera un código de un solo uso que vence en 24 h. Los códigos anteriores sin usar del equipo dejan de servir. El código se muestra solo en esta respuesta (la API guarda su hash), que lleva `Cache-Control: no-store`. Audita `machine_enrollment_code_created`. Equipo deshabilitado → 409 `CONFLICT`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Código generado. */
+                201: {
+                    headers: {
+                        "Cache-Control"?: "no-store";
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EnrollmentCode"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/machines/{id}/revoke-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revocar la clave de un equipo (BE-13)
+         * @description Borra la clave pública, invalida los códigos de enrolamiento sin usar, cancela los retos pendientes y cierra la sesión abierta con `admin_forced`. El equipo queda en `pending_enrollment`; si estaba `disabled`, conserva ese estado (RN-08). Es idempotente. Audita `machine_key_revoked`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Equipo sin credenciales. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Machine"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sessions": {
         parameters: {
             query?: never;
@@ -974,6 +1542,8 @@ export interface paths {
                     started_from?: string;
                     /** @description Exclusivo. Sin zona horaria se interpreta como UTC. */
                     started_to?: string;
+                    /** @description Correo o código exacto del estudiante (búsqueda por blind index). */
+                    student?: string;
                     limit?: number;
                     offset?: number;
                 };
@@ -1050,6 +1620,157 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sessions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar accesos a CSV (ST-BE-03)
+         * @description Exporta los accesos filtrados. Devuelve un archivo CSV (UTF-8 con BOM, separador coma).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    machine_code?: string;
+                    lab_id?: string;
+                    state?: "active" | "ended";
+                    /** @description Inclusivo. Sin zona horaria se interpreta como UTC. */
+                    started_from?: string;
+                    /** @description Exclusivo. Sin zona horaria se interpreta como UTC. */
+                    started_to?: string;
+                    /** @description Correo o código exacto del estudiante (búsqueda por blind index). */
+                    student?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archivo CSV. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar y buscar usuarios (ST-BE-02)
+         * @description Lista usuarios paginados, del más reciente al más antiguo. Con email o student_code hace una búsqueda exacta por índice ciego (HMAC-SHA256); el correo se recorta y pasa a minúsculas, como en el registro. Un usuario cuyos datos no se pueden descifrar sale con email y nombre por defecto.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Correo electrónico exacto. */
+                    email?: string;
+                    /** @description Código de estudiante exacto. */
+                    student_code?: string;
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de usuarios. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUsersPage"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Editar rol o estado de un usuario (ST-BE-02)
+         * @description Edita role, status o ambos. Bloquear (status=blocked) hace lo mismo que admin_cli block-user: revoca todos los refresh tokens y cierra la sesión de acceso abierta con motivo admin_forced, auditada como session_ended (RF-ADM-08, RF-ADM-09, RN-12). Bloquear una cuenta ya bloqueada vuelve a cortar lo que haya quedado abierto. El administrador que hace la petición no puede quitarse el rol, bloquearse ni dejarse pendiente de verificación (409).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserPatch"];
+                };
+            };
+            responses: {
+                /** @description Usuario actualizado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUser"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         trace?: never;
     };
 }
@@ -1196,6 +1917,10 @@ export interface components {
             name: string;
             building?: string | null;
         };
+        LabPatch: {
+            name?: string;
+            building?: string | null;
+        };
         Lab: {
             /** Format: uuid */
             id: string;
@@ -1207,6 +1932,20 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+        };
+        MachineCreate: {
+            code: string;
+            /** Format: uuid */
+            lab_id?: string | null;
+            mode?: components["schemas"]["MachineMode"];
+        };
+        EnrollmentCode: {
+            /** Format: uuid */
+            machine_id: string;
+            /** @description Código de un solo uso; se muestra solo una vez. */
+            code: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         MachinePatch: {
             /**
@@ -1266,6 +2005,93 @@ export interface components {
             limit: number;
             offset: number;
         };
+        /** @description Access token ES256 de 10 min. El cliente lo guarda en memoria; el refresh viaja solo en la cookie `__Secure-rt`. */
+        AccessToken: {
+            /** @example eyJhbGciOiJFUzI1NiJ9… */
+            access_token: string;
+            /** @enum {string} */
+            token_type: "Bearer";
+            /**
+             * @description Segundos de vida del access token.
+             * @example 600
+             */
+            expires_in: number;
+        };
+        SessionUser: {
+            /** Format: uuid */
+            id: string;
+            /** @example Ana Pérez */
+            full_name: string;
+            /** @enum {string} */
+            role: "student" | "admin";
+        };
+        LoginResponse: components["schemas"]["AccessToken"] & {
+            user: components["schemas"]["SessionUser"];
+        };
+        /** @description Clave pública del equipo (RFC 7517). EC P-256 (clave PKCS12) o RSA (clave no exportable del TPM, ST-SEC-04). No puede incluir la parte privada. */
+        MachineJwk: components["schemas"]["MachineJwkEc"] | components["schemas"]["MachineJwkRsa"];
+        /** @description Clave pública EC P-256 (RFC 7517). No puede incluir la parte privada (`d`). */
+        MachineJwkEc: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kty: "EC";
+            /** @enum {string} */
+            crv: "P-256";
+            /**
+             * @description Coordenada x en base64url sin relleno (32 bytes).
+             * @example f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU
+             */
+            x: string;
+            /**
+             * @description Coordenada y en base64url sin relleno (32 bytes).
+             * @example x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0
+             */
+            y: string;
+        };
+        /** @description Clave pública RSA (RFC 7518 §6.3) de 2048, 3072 o 4096 bits con exponente 65537. Es la clave no exportable del TPM (HU-28). No puede incluir la parte privada (`d`, `p`, `q`, `dp`, `dq`, `qi`). */
+        MachineJwkRsa: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kty: "RSA";
+            /** @description Módulo en base64url sin relleno y sin ceros a la izquierda. */
+            n: string;
+            /**
+             * @description Exponente público 65537 en base64url.
+             * @enum {string}
+             */
+            e: "AQAB";
+        };
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            full_name: string;
+            /** @description Código enmascarado; nunca el código completo. */
+            student_code_masked: string;
+            /** @enum {string} */
+            role: "student" | "admin";
+            /** @enum {string} */
+            status: "pending_verification" | "active" | "blocked";
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminUsersPage: {
+            items: components["schemas"]["AdminUser"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description Campos a modificar (al menos uno; ninguno admite null). */
+        UserPatch: {
+            /** @enum {string} */
+            role?: "student" | "admin";
+            /** @enum {string} */
+            status?: "pending_verification" | "active" | "blocked";
+        };
     };
     responses: {
         /** @description Petición inválida. */
@@ -1313,7 +2139,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetail"];
             };
         };
-        /** @description Reto QR expirado. */
+        /** @description Reto QR o código OTP expirado. */
         Gone: {
             headers: {
                 [name: string]: unknown;
@@ -1324,6 +2150,35 @@ export interface components {
         };
         /** @description 422 `VALIDATION_ERROR` con `errors[]` (`field` y `message`). Nunca devuelve el valor enviado. */
         ValidationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description 423 `AUTH_ACCOUNT_LOCKED`: cuenta bloqueada 15 min tras 5 intentos fallidos (SEC-09). */
+        Locked: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description 429 `RATE_LIMITED`: demasiadas peticiones por cuenta o por IP (SEC-09). Incluye `Retry-After`. */
+        TooManyRequests: {
+            headers: {
+                /** @description Segundos que hay que esperar. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description 503 `INTERNAL_ERROR`: la base de datos no responde. */
+        ServiceUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
