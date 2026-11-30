@@ -90,7 +90,10 @@ def resolvedApiBaseUrl =
 
 jlink {
     imageName = 'internet-cafe-desktop'
-    options = ['--strip-debug', '--compress', '2', '--no-header-files', '--no-man-pages', '--ignore-signing-information']
+    // jdk.crypto.ec trae las curvas EC (P-256) de SunEC. jlink no lo incluye solo porque nadie lo
+    // requiere en module-info, y sin él el equipo no puede generar su clave, enrolarse ni firmar
+    // ("EC KeyPairGenerator not available") ni negociar TLS con la API (handshake_failure).
+    options = ['--add-modules', 'jdk.crypto.ec', '--strip-debug', '--compress', '2', '--no-header-files', '--no-man-pages', '--ignore-signing-information']
 
     launcher {
         name = 'internet-cafe'
