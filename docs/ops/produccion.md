@@ -137,6 +137,24 @@ En **Settings → Environments → New environment** `prod`:
 | `PROD_ESPERA_DEPLOY_S` | variable (opcional) | Segundos de espera antes del humo; por defecto 420 | `deploy-prod` |
 
 Los secretos de la semilla del piloto y del administrador inicial llegan con QA-18 y QA-02b.
+### Semilla del piloto (QA-02b)
+
+`python -m tools.seed_piloto` carga el administrador, las salas y los equipos reales del piloto
+(PEND-07) y puede generar códigos de enrolamiento. Corre con `APP_ENV=dev` (ensayo) o `prod`.
+Los datos salen de un JSON (plantilla en `Backend/tools/datos/piloto.ejemplo.json`); mientras tenga
+el texto `REEMPLAZAR`, la semilla se niega a correr. Es idempotente y no toca equipos ya enrolados.
+Los códigos salen en claro solo en el archivo de `--salida-codigos` y en la base queda su SHA-256.
+
+| Nombre | Tipo | Valor |
+|---|---|---|
+| `DATABASE_URL` | secret | Neon prod con `svc_migrator` |
+| `BLIND_INDEX_KEY` | secret | La misma de la API de prod |
+| `DATA_ENC_KEYS` | secret | El mismo anillo de la API de prod |
+| `SEED_ADMIN_EMAIL` | variable | Correo institucional del administrador inicial |
+| `SEED_ADMIN_PASSWORD` | secret | Contraseña inicial (10 a 128 caracteres) |
+
+Validar el archivo sin tocar la base: `python -m tools.seed_piloto --datos piloto.json --solo-validar`.
+El workflow que lee estos secretos es QA-18.
 
 ## 6. Verificación
 
