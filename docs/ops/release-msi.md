@@ -17,6 +17,8 @@ con la URL de la API de prod y lo publica en GitHub Releases.
 3. Exige que la configuración del lanzador (`app\Internet Cafe Desktop.cfg`) tenga la línea
    `java-options=-Dapi.base.url=<URL pedida>`, una sola vez. Es la propiedad que lee `AppConfig`
    al arrancar.
+4. Exige que el runtime (`runtime\release`) incluya `jdk.crypto.ec`. Sin ese módulo el equipo no
+   puede generar su clave EC, enrolarse ni firmar, y TLS con la API puede fallar.
 
 Si algo falla, el workflow se detiene y no publica nada. Así nunca sale un instalador que busque
 la API en otra dirección (por ejemplo, `localhost`). Con `--runtime-image`, jpackage crea su propio

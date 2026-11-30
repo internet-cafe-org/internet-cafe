@@ -9,6 +9,8 @@
        -Dapi.base.url=<URL esperada>, que es la que AppConfig lee al arrancar.
        Si falta, el equipo instalado buscaría la API en otra dirección. Debe haber
        exactamente una línea, porque con dos ganaría la última.
+    4. Exige que el runtime incluya jdk.crypto.ec (runtime\release). Sin ese módulo el
+       equipo no puede generar su clave EC, enrolarse ni firmar sus peticiones.
     Escribe la ruta del .msi en la salida "msi" del paso de GitHub Actions.
 
 .PARAMETER Directorio
@@ -69,5 +71,16 @@ if ($lineas -ne 1) {
     Fallar "El lanzador debe fijar -Dapi.base.url una sola vez y lo hace $lineas veces."
 }
 
-Write-Output "OK: el .msi fija -Dapi.base.url=$UrlEsperada"
+$releases = @(Get-ChildItem -Path $destino -Recurse -Filter 'release' -File |
+    Where-Object { $_.Directory.Name -eq 'runtime' })
+if ($releases.Count -ne 1) {
+    Fallar "Se esperaba un archivo runtime\release en el .msi y hay $($releases.Count)."
+}
+$modulos = (Select-String -Path $releases[0].FullName -Pattern '^MODULES=' | Select-Object -First 1).Line
+if ($modulos -notmatch '\bjdk\.crypto\.ec\b') {
+    Fallar ("El runtime del .msi no incluye jdk.crypto.ec: el equipo no podría enrolarse ni " +
+        "firmar. jlink (desktop/build.gradle) debe pasar --add-modules jdk.crypto.ec.")
+}
+
+Write-Output "OK: el .msi fija -Dapi.base.url=$UrlEsperada e incluye jdk.crypto.ec"
 "msi=$msi" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
