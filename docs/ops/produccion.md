@@ -136,7 +136,7 @@ En **Settings → Environments → New environment** `prod`:
 | `PROD_WEB_URL` | variable | `https://internet-cafe-prod.vercel.app` | `deploy-prod` |
 | `PROD_ESPERA_DEPLOY_S` | variable (opcional) | Segundos de espera antes del humo; por defecto 420 | `deploy-prod` |
 
-Los secretos de la semilla del piloto y del administrador inicial llegan con QA-18 y QA-02b.
+
 ### Semilla del piloto (QA-02b)
 
 `python -m tools.seed_piloto` carga el administrador, las salas y los equipos reales del piloto

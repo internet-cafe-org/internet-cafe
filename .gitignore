@@ -30,3 +30,7 @@ tools/keys/
 .coverage
 .coverage.*
 htmlcov/
+
+# Semilla del piloto: datos reales y codigos en claro
+Backend/piloto.json
+Backend/codigos*.txt
