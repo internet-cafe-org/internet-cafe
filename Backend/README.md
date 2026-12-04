@@ -60,13 +60,27 @@ test -f .env || cp .env.example .env
    python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
 
-4. Abre [Swagger UI](http://localhost:8000/docs). Comprueba que ambas rutas respondan con HTTP
-   `200`.
+4. Abre [Swagger UI](http://localhost:8000/docs) o [ReDoc](http://localhost:8000/redoc) (publicados directamente desde el contrato `openapi.yaml`). Comprueba que ambas rutas respondan con HTTP `200`.
 
    | Ruta | Respuesta esperada |
    |---|---|
    | [`GET /healthz`](http://localhost:8000/healthz) | `{"status":"ok","service":"backend"}` |
    | [`GET /readyz`](http://localhost:8000/readyz) | `{"status":"ready","database":"connected"}` |
+
+## Documentación de la API desde el contrato (BE-17)
+
+La API publica la documentación interactiva directamente desde `openapi.yaml` (con ejemplos de peticiones, respuestas y errores RFC 9457) sin modificar `/openapi.json` (usado para la validación interna de esquemas):
+
+- Swagger UI desde el contrato: `GET /docs`
+- ReDoc desde el contrato: `GET /redoc`
+- Contrato publicado: `GET /contrato/openapi.json` y `GET /contrato/openapi.yaml`
+- Documentación estática sin levantar el servidor: [`docs/api/index.html`](../docs/api/index.html)
+
+Si editas `openapi.yaml`, actualiza `contrato.md` y regenera la versión estática desde `Backend/`:
+
+```bash
+python -m tools.generar_docs_api
+```
 
 Para ejecutar las pruebas desde `Backend/`, instala las dependencias con
 `python -m pip install -r requirements-dev.txt` y ejecuta `python -m pytest`. Para las pruebas
