@@ -5,11 +5,11 @@ Los redacta el Scrum Master (SM-01, HU-40) con los insumos de los equipos (HU-35
 Testing en la regresión (QA-13). En SM-02 se ajustan con esas observaciones y se publican también en
 PDF.
 
-| Manual | Para quién | Cubre |
-|---|---|---|
-| [Manual del estudiante](manual-estudiante.md) | Estudiantes | Crear la cuenta, iniciar sesión, registrar y terminar el acceso con el QR, historial, perfil, contraseña y privacidad. |
-| [Manual del administrador](manual-administrador.md) | Administración de las salas | Panel web (salas, equipos, enrolamiento, modos, accesos, exportación, usuarios) y CLI de administración. |
-| [Manual de TI](manual-ti.md) | Personal de TI | Instalación del `.msi`, verificación SHA-256, enrolamiento, arranque automático, modos, kiosco y solución de problemas. |
+| Manual | PDF | Para quién | Cubre |
+|---|---|---|---|
+| [Manual del estudiante](manual-estudiante.md) | [PDF](manual-estudiante.pdf) | Estudiantes | Crear la cuenta, iniciar sesión, registrar y terminar el acceso con el QR, historial, perfil, contraseña y privacidad. |
+| [Manual del administrador](manual-administrador.md) | [PDF](manual-administrador.pdf) | Administración de las salas | Panel web (salas, equipos, enrolamiento, modos, accesos, exportación, usuarios) y CLI de administración. |
+| [Manual de TI](manual-ti.md) | [PDF](manual-ti.pdf) | Personal de TI | Instalación del `.msi`, verificación SHA-256, enrolamiento, arranque automático, modos, kiosco y solución de problemas. |
 
 ## Convenciones
 
@@ -43,6 +43,9 @@ y el código no coincidían, se documentó lo que hace el código:
 | Edición de salas | UI-13: modo demostración. | Sigue en modo demostración en la web, aunque la API ya tiene `PATCH /admin/labs/{id}`. | Limitación conocida. |
 | Alta de equipos | No se menciona. | La web no tiene un botón para crear equipos (la API sí tiene `POST /admin/machines`). | Limitación conocida: los equipos se cargan con los datos iniciales. |
 
+Los PDF se generan desde el Markdown (mismo contenido, diagramas incluidos). Si se cambia un
+manual, hay que regenerar su PDF en el mismo PR para que no queden desalineados.
+
 ## Pendiente para SM-02
 
 1. **Capturas de la versión candidata.** Hoy solo hay capturas reales de Crear cuenta, Iniciar
@@ -50,6 +53,6 @@ y el código no coincidían, se documentó lo que hace el código:
    de UI-13 (sección 5) y de DSK-16 (sección 7), tomadas en la versión candidata y sin datos
    personales, códigos ni QR.
 2. **Observaciones de la regresión** (QA-13) con la lista de validación de `insumos/testing.md` §4.
-3. **Versión PDF** de los tres manuales.
+3. ~~**Versión PDF** de los tres manuales.~~ Publicada; regenerar tras los ajustes de los puntos 1 y 2.
 4. Confirmar con el PO las limitaciones L-1 a L-3 del manual del administrador (recuperación de
    contraseña, edición de salas y alta de equipos) por si alguna se resuelve antes de `v1.0.0`.
