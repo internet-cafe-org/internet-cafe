@@ -180,10 +180,6 @@ sequenceDiagram
 
 ## Ciclo de vida de la sesión
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
 **Reto QR** (SRS §8.2)
 
 ```mermaid
@@ -197,9 +193,6 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-</td>
-<td width="50%" valign="top">
-
 **Sesión de acceso** (SRS §8.3)
 
 ```mermaid
@@ -212,10 +205,6 @@ stateDiagram-v2
   activa --> cerrada: Cierre forzado o apagado
   cerrada --> [*]
 ```
-
-</td>
-</tr>
-</table>
 
 | Motivo de cierre (`end_reason`) | Origen | El equipo se entera |
 |---|---|---|
