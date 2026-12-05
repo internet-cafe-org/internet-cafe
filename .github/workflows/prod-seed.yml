@@ -1,0 +1,109 @@
+name: prod-seed
+
+# QA-18 / QA-02b: semilla del piloto en producción (administrador, salas, equipos y códigos
+# a pedido). Es idempotente. También lo llama prod-reset después de migrar.
+# Se corre a mano eligiendo una etiqueta `v*`: el environment `prod` solo acepta etiquetas
+# y exige aprobación. Secretos: ver docs/ops/produccion.md.
+# Los códigos de enrolamiento salen como artefacto cifrado (1 día de retención).
+
+on:
+  workflow_dispatch:
+    inputs:
+      codigos:
+        description: Códigos de enrolamiento a generar (0 a 50)
+        type: number
+        default: 0
+  workflow_call:
+    inputs:
+      codigos:
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: semilla del piloto
+    runs-on: ubuntu-latest
+    environment: prod
+    # A nivel de job: prod-reset llama a este workflow
+    concurrency:
+      group: prod-db
+      cancel-in-progress: false
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      APP_ENV: prod
+      SECRET_KEY: no-se-usa-en-la-semilla
+    steps:
+      - name: Exigir una etiqueta v*
+        working-directory: .
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || [[ "$GITHUB_REF_NAME" != v* ]]; then
+            echo "::error::Producción solo se toca desde una etiqueta v* (Run workflow → Tags)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Backend/requirements.txt
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Sembrar
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          BLIND_INDEX_KEY: ${{ secrets.BLIND_INDEX_KEY }}
+          DATA_ENC_KEYS: ${{ secrets.DATA_ENC_KEYS }}
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          PILOTO_DATOS_JSON: ${{ secrets.PILOTO_DATOS_JSON }}
+          CODIGOS_CLAVE: ${{ secrets.CODIGOS_CLAVE }}
+          CODIGOS: ${{ inputs.codigos }}
+        run: |
+          for nombre in DATABASE_URL BLIND_INDEX_KEY DATA_ENC_KEYS SEED_ADMIN_EMAIL SEED_ADMIN_PASSWORD PILOTO_DATOS_JSON; do
+            if [ -z "${!nombre}" ]; then
+              echo "::error::Falta $nombre (secret del environment prod, ver docs/ops/produccion.md)."
+              exit 1
+            fi
+          done
+          # Se comprueba antes de sembrar: sin clave no habría forma segura de entregar los códigos
+          if [ "${CODIGOS:-0}" -gt 0 ] && [ "${#CODIGOS_CLAVE}" -lt 20 ]; then
+            echo "::error::Para generar códigos define el secret CODIGOS_CLAVE (20 caracteres o más)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$PILOTO_DATOS_JSON" > "$RUNNER_TEMP/piloto.json"
+          if [ "${CODIGOS:-0}" -gt 0 ]; then
+            python -m tools.seed_piloto --datos "$RUNNER_TEMP/piloto.json" \
+              --codigos "$CODIGOS" --salida-codigos "$RUNNER_TEMP/codigos.txt"
+          else
+            python -m tools.seed_piloto --datos "$RUNNER_TEMP/piloto.json"
+          fi
+
+      - name: Cifrar los códigos de enrolamiento
+        if: inputs.codigos > 0
+        env:
+          CODIGOS_CLAVE: ${{ secrets.CODIGOS_CLAVE }}
+        run: |
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$RUNNER_TEMP/codigos.txt" -out "$RUNNER_TEMP/codigos.txt.enc" \
+            -pass env:CODIGOS_CLAVE
+
+      - name: Publicar los códigos cifrados
+        if: inputs.codigos > 0
+        uses: actions/upload-artifact@v4
+        with:
+          name: codigos-enrolamiento-prod
+          path: ${{ runner.temp }}/codigos.txt.enc
+          retention-days: 1
+
+      - name: Borrar los archivos temporales
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/piloto.json" "$RUNNER_TEMP/codigos.txt"

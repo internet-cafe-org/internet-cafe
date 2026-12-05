@@ -1,0 +1,105 @@
+name: admin-cli
+
+# QA-18 / BE-20: `create-admin` y `block-user` en dev o prod.
+# En prod se corre eligiendo una etiqueta `v*` y requiere la aprobación del environment.
+# El repositorio es público: el correo y el nombre NO se pasan por `env:` con
+# `${{ inputs.* }}` (GitHub los imprimiría en el log); se leen del evento y se enmascaran.
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: Entorno
+        type: choice
+        options: [dev, prod]
+        default: dev
+      comando:
+        description: Comando
+        type: choice
+        options: [create-admin, block-user]
+        required: true
+      email:
+        description: Correo de la cuenta
+        type: string
+        required: true
+      nombre:
+        description: Nombre completo (solo create-admin)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: ${{ inputs.comando }} en ${{ inputs.entorno }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.entorno }}
+    concurrency:
+      group: ${{ inputs.entorno }}-db
+      cancel-in-progress: false
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      APP_ENV: ${{ inputs.entorno }}
+      SECRET_KEY: no-se-usa-en-el-cli
+    steps:
+      - name: Ocultar los datos personales en el log
+        working-directory: .
+        run: |
+          for campo in email nombre; do
+            valor="$(jq -r --arg c "$campo" '.inputs[$c] // ""' "$GITHUB_EVENT_PATH" | tr -d '\r\n')"
+            if [ -n "$valor" ]; then
+              echo "::add-mask::$valor"
+            fi
+          done
+
+      - name: Exigir una etiqueta v* en prod
+        if: inputs.entorno == 'prod'
+        working-directory: .
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || [[ "$GITHUB_REF_NAME" != v* ]]; then
+            echo "::error::Producción solo se toca desde una etiqueta v* (Run workflow → Tags)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Backend/requirements.txt
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar el comando
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          BLIND_INDEX_KEY: ${{ inputs.entorno == 'prod' && secrets.BLIND_INDEX_KEY || secrets.DEV_BLIND_INDEX_KEY }}
+          DATA_ENC_KEYS: ${{ inputs.entorno == 'prod' && secrets.DATA_ENC_KEYS || secrets.DEV_DATA_ENC_KEYS }}
+          ADMIN_PASSWORD: ${{ inputs.entorno == 'prod' && secrets.SEED_ADMIN_PASSWORD || secrets.DEV_ADMIN_PASSWORD }}
+          COMANDO: ${{ inputs.comando }}
+        run: |
+          requeridos="DATABASE_URL BLIND_INDEX_KEY"
+          if [ "$COMANDO" = "create-admin" ]; then
+            requeridos="$requeridos DATA_ENC_KEYS ADMIN_PASSWORD"
+          fi
+          for nombre in $requeridos; do
+            if [ -z "${!nombre}" ]; then
+              echo "::error::Falta el secret de $nombre en el environment $APP_ENV."
+              exit 1
+            fi
+          done
+          ADMIN_CLI_EMAIL="$(jq -r '.inputs.email // ""' "$GITHUB_EVENT_PATH")"
+          export ADMIN_CLI_EMAIL
+          if [ "$COMANDO" = "create-admin" ]; then
+            nombre_completo="$(jq -r '.inputs.nombre // ""' "$GITHUB_EVENT_PATH")"
+            if [ -z "$nombre_completo" ]; then
+              echo "::error::create-admin necesita el nombre completo."
+              exit 1
+            fi
+            python -m tools.admin_cli create-admin --nombre "$nombre_completo"
+          else
+            python -m tools.admin_cli block-user
+          fi

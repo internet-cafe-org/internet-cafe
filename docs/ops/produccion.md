@@ -136,7 +136,45 @@ En **Settings → Environments → New environment** `prod`:
 | `PROD_WEB_URL` | variable | `https://internet-cafe-prod.vercel.app` | `deploy-prod` |
 | `PROD_ESPERA_DEPLOY_S` | variable (opcional) | Segundos de espera antes del humo; por defecto 420 | `deploy-prod` |
 
-Los secretos de la semilla del piloto y del administrador inicial llegan con QA-18 y QA-02b.
+
+### Semilla del piloto y workflows manuales (QA-02b, QA-18)
+
+| Workflow | Entorno | Qué hace |
+|---|---|---|
+| `prod-seed` | prod | Semilla del piloto: administrador, salas, equipos y, si se piden, códigos de enrolamiento |
+| `prod-reset` | prod | Pide escribir `BORRAR-PROD`; vacía el esquema `app` → `alembic upgrade head` → `prod-seed` |
+| `admin-cli` | dev o prod | `create-admin` o `block-user` (BE-20) |
+
+**Cómo correrlos en prod:** Actions → el workflow → **Run workflow** → en *Use workflow from*
+elegir la pestaña **Tags** y una etiqueta `v*` → aprobar el environment `prod`. La etiqueta
+debe incluir estos workflows. En dev, `admin-cli` se corre desde una rama.
+
+Además de `DATABASE_URL_MIGRATOR`, el environment `prod` necesita:
+
+| Nombre | Tipo | Valor | Lo usa |
+|---|---|---|---|
+| `BLIND_INDEX_KEY` | secret | La misma de la API de prod | `prod-seed`, `admin-cli` |
+| `DATA_ENC_KEYS` | secret | El mismo anillo de la API de prod | `prod-seed`, `admin-cli` |
+| `SEED_ADMIN_EMAIL` | secret | Correo institucional del administrador inicial | `prod-seed` |
+| `SEED_ADMIN_PASSWORD` | secret | Contraseña del administrador (10 a 128 caracteres) | `prod-seed`, `admin-cli` (`create-admin`) |
+| `PILOTO_DATOS_JSON` | secret | JSON de salas y equipos (PEND-07), **en una sola línea** | `prod-seed` |
+| `CODIGOS_CLAVE` | secret | Clave aleatoria de 20 caracteres o más para cifrar los códigos | `prod-seed` |
+
+La plantilla del JSON está en `Backend/tools/datos/piloto.ejemplo.json`; mientras tenga el texto
+`REEMPLAZAR`, la semilla se niega a correr. Para validarlo sin tocar la base:
+`python -m tools.seed_piloto --datos piloto.json --solo-validar`. La semilla es idempotente y no
+toca equipos ya enrolados.
+
+Los códigos de enrolamiento no salen en el log: quedan en el artefacto
+`codigos-enrolamiento-prod` (1 día). Para leerlos:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in codigos.txt.enc -out codigos.txt
+# pide la contraseña: la de CODIGOS_CLAVE
+```
+
+En el environment `dev`, `admin-cli` usa `DATABASE_URL_MIGRATOR`, `DEV_BLIND_INDEX_KEY` y, para
+`create-admin`, `DEV_DATA_ENC_KEYS` (la de la API de dev) y `DEV_ADMIN_PASSWORD`.
 
 ## 6. Verificación
 
