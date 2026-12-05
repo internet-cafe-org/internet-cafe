@@ -145,3 +145,29 @@ def test_los_esquemas_no_exponen_secretos() -> None:
 def test_contrato_md_incluye_el_mismo_yaml() -> None:
     bloque = MD.split("```yaml\n", 1)[1].rsplit("```", 1)[0]
     assert yaml.safe_load(bloque) == DOC
+
+
+def test_esquemas_nulables_en_linea_coinciden_con_los_compartidos() -> None:
+    """Comprueba que los esquemas nulables en línea no se desvíen de los compartidos.
+
+    `session` de `/me/sessions/active` y `end_reason` de `MySession` y
+    `AdminSession` se escriben en línea con `nullable: true`, porque OpenAPI 3.0
+    ignora `nullable` junto a `$ref` y oasdiff da falsos positivos con `allOf`.
+
+    Raises:
+        AssertionError: Si los campos o los valores permitidos ya no coinciden
+            con `MySession` o `SessionEndReason`.
+    """
+    esquemas = DOC["components"]["schemas"]
+    motivos = esquemas["SessionEndReason"]["enum"]
+    for nombre in ("MySession", "AdminSession"):
+        motivo = esquemas[nombre]["properties"]["end_reason"]
+        assert motivo["nullable"] is True, nombre
+        assert motivo["enum"] == [*motivos, None], nombre
+
+    activa = DOC["paths"]["/api/v1/me/sessions/active"]["get"]["responses"]["200"]
+    sesion = activa["content"]["application/json"]["schema"]["properties"]["session"]
+    assert sesion["nullable"] is True
+    compartida = esquemas["MySession"]
+    assert sesion["required"] == compartida["required"]
+    assert sesion["properties"] == compartida["properties"]

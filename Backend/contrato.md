@@ -49,6 +49,9 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
 - **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
 
+### Corrección de nulos (Sprint 5)
+- **Corrige** `nullable` junto a `$ref`, que OpenAPI 3.0 ignora: `session` de `GET /me/sessions/active` y `end_reason` de `MySession` y `AdminSession` pasan a esquemas en línea con `nullable: true` (los mismos campos que `MySession` y los valores de `SessionEndReason` más `null`, como pide OpenAPI 3.0.3; una prueba unitaria lo comprueba). La API no cambia; ahora la especificación acepta el `null` que ya devolvía.
+
 ### v0.2 respecto a v0.1
 - **Nuevo** `POST /machine/heartbeat`, `GET /machine/sessions/current`, `POST /machine/sessions/current/end`.
 - **Nuevo** `GET /me`, `GET /me/sessions`, `GET /me/sessions/active`, `POST /me/sessions/{id}/end`.
@@ -1312,8 +1315,44 @@ paths:
                 - session
                 properties:
                   session:
-                    $ref: '#/components/schemas/MySession'
+                    description: Misma forma que MySession; null si no hay sesión abierta.
+                    type: object
                     nullable: true
+                    required:
+                    - id
+                    - machine_code
+                    - lab
+                    - started_at
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      machine_code:
+                        type: string
+                      lab:
+                        type: string
+                      started_at:
+                        type: string
+                        format: date-time
+                      ended_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      end_reason:
+                        type: string
+                        enum:
+                        - user_logout_pc
+                        - user_logout_web
+                        - superseded
+                        - heartbeat_timeout
+                        - admin_forced
+                        - machine_shutdown
+                        - null
+                        nullable: true
+                        description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
+                      duration_s:
+                        type: integer
+                        nullable: true
               examples:
                 sesion_activa:
                   summary: Usuario con sesión abierta
@@ -2317,8 +2356,17 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          type: string
+          enum:
+          - user_logout_pc
+          - user_logout_web
+          - superseded
+          - heartbeat_timeout
+          - admin_forced
+          - machine_shutdown
+          - null
           nullable: true
+          description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
         duration_s:
           type: integer
           nullable: true
@@ -2530,8 +2578,17 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          type: string
+          enum:
+          - user_logout_pc
+          - user_logout_web
+          - superseded
+          - heartbeat_timeout
+          - admin_forced
+          - machine_shutdown
+          - null
           nullable: true
+          description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
         duration_s:
           type: integer
           nullable: true
