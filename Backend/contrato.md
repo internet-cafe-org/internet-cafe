@@ -49,6 +49,9 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
 - **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
 
+### Corrección de nulos (Sprint 5)
+- **Corrige** `nullable` junto a `$ref`, que OpenAPI 3.0 ignora: `session` de `GET /me/sessions/active` y `end_reason` de `MySession` y `AdminSession` pasan a `allOf: [$ref]` + `nullable: true`. La API no cambia; ahora la especificación acepta el `null` que ya devolvía.
+
 ### v0.2 respecto a v0.1
 - **Nuevo** `POST /machine/heartbeat`, `GET /machine/sessions/current`, `POST /machine/sessions/current/end`.
 - **Nuevo** `GET /me`, `GET /me/sessions`, `GET /me/sessions/active`, `POST /me/sessions/{id}/end`.
@@ -1312,7 +1315,8 @@ paths:
                 - session
                 properties:
                   session:
-                    $ref: '#/components/schemas/MySession'
+                    allOf:
+                    - $ref: '#/components/schemas/MySession'
                     nullable: true
               examples:
                 sesion_activa:
@@ -2317,7 +2321,8 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          allOf:
+          - $ref: '#/components/schemas/SessionEndReason'
           nullable: true
         duration_s:
           type: integer
@@ -2530,7 +2535,8 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          allOf:
+          - $ref: '#/components/schemas/SessionEndReason'
           nullable: true
         duration_s:
           type: integer

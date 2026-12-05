@@ -1193,7 +1193,8 @@ paths:
                 - session
                 properties:
                   session:
-                    $ref: '#/components/schemas/MySession'
+                    allOf:
+                    - $ref: '#/components/schemas/MySession'
                     nullable: true
               examples:
                 sesion_activa:
@@ -2198,7 +2199,8 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          allOf:
+          - $ref: '#/components/schemas/SessionEndReason'
           nullable: true
         duration_s:
           type: integer
@@ -2411,7 +2413,8 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          allOf:
+          - $ref: '#/components/schemas/SessionEndReason'
           nullable: true
         duration_s:
           type: integer

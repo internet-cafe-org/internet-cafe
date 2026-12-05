@@ -1791,7 +1791,11 @@
                   ],
                   "properties": {
                     "session": {
-                      "$ref": "#/components/schemas/MySession",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/MySession"
+                        }
+                      ],
                       "nullable": true
                     }
                   }
@@ -3394,7 +3398,11 @@
             "nullable": true
           },
           "end_reason": {
-            "$ref": "#/components/schemas/SessionEndReason",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionEndReason"
+              }
+            ],
             "nullable": true
           },
           "duration_s": {
@@ -3710,7 +3718,11 @@
             "nullable": true
           },
           "end_reason": {
-            "$ref": "#/components/schemas/SessionEndReason",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionEndReason"
+              }
+            ],
             "nullable": true
           },
           "duration_s": {
