@@ -1,6 +1,9 @@
 """Pruebas de integración de la documentación publicada desde el contrato (BE-17)."""
 
+import os
 import secrets
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -56,3 +59,34 @@ def test_documentacion_no_expone_secretos_de_configuracion(monkeypatch) -> None:
         respuesta = cliente.get(ruta)
         assert respuesta.status_code == 200
         assert secreto not in respuesta.text
+
+
+def test_documentacion_cerrada_en_prod_responde_como_ruta_inexistente(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "app_env", "prod")
+    cliente = TestClient(app)
+    inexistente = cliente.get("/ruta-que-no-existe")
+
+    for ruta in ("/docs", "/redoc", "/contrato/openapi.json", "/contrato/openapi.yaml"):
+        respuesta = cliente.get(ruta)
+        assert respuesta.status_code == 404, ruta
+        cuerpo = respuesta.json()
+        esperado = inexistente.json()
+        assert {k: v for k, v in cuerpo.items() if k != "instance"} == {
+            k: v for k, v in esperado.items() if k != "instance"
+        }, ruta
+        assert "swagger" not in respuesta.text.lower() and "<html" not in respuesta.text.lower()
+
+
+def test_openapi_json_de_fastapi_no_se_publica_en_prod() -> None:
+    """Importa la app en un proceso aparte con ``APP_ENV=prod``."""
+    codigo = "from app.main import app; print(app.openapi_url)"
+    for entorno, esperado in (("prod", "None"), ("staging", "None"), ("dev", "/openapi.json")):
+        resultado = subprocess.run(
+            [sys.executable, "-c", codigo],
+            cwd=RAIZ_BACKEND,
+            env={**os.environ, "APP_ENV": entorno},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert resultado.stdout.strip().splitlines()[-1] == esperado, entorno
