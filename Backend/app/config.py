@@ -131,6 +131,18 @@ class Settings(BaseSettings):
         """
         return [h.strip().lower() for h in self.allowed_hosts.split(",") if h.strip()]
 
+    @property
+    def documentacion_publica(self) -> bool:
+        """Indica si se publican Swagger UI, ReDoc y los esquemas OpenAPI.
+
+        Solo se publican en ``dev`` y ``test``. En ``prod`` (o en cualquier otro
+        entorno) quedan cerrados para no entregar el mapa de la API.
+
+        Returns:
+            ``True`` si ``APP_ENV`` es ``dev`` o ``test``.
+        """
+        return self.app_env in ("dev", "test")
+
     @model_validator(mode="after")
     def _validar_timezone(self) -> "Settings":
         """Valida que ``CSV_TIMEZONE`` sea una zona horaria reconocida.

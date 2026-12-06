@@ -237,6 +237,8 @@ app = FastAPI(
     lifespan=ciclo_de_vida,
     docs_url=None,
     redoc_url=None,
+    # El esquema generado por FastAPI solo se publica donde se publica la documentación.
+    openapi_url="/openapi.json" if settings.documentacion_publica else None,
 )
 
 registrar_manejadores(app)
