@@ -79,16 +79,28 @@ Write-Host ""
 # ---------------------------------------------------------------------------
 # 2. Construir los argumentos de la tarea
 # ---------------------------------------------------------------------------
+if ($UserAccount.Contains('"')) {
+    Write-Error "El parametro UserAccount no puede contener comillas dobles."
+    exit 1
+}
+
 $TaskRun = "`"$ExePath`""
 
 if ($ApiBaseUrl -ne "") {
+    if ($ApiBaseUrl -match '["\s]') {
+        Write-Error "El parametro ApiBaseUrl no puede contener espacios ni comillas."
+        exit 1
+    }
     # La app lee --api-base-url=<url> en Main.applyApiBaseUrlArg() y lo fija como
     # propiedad api.base.url con prioridad sobre la URL embebida en el MSI.
     $TaskRun = "`"$ExePath`" --api-base-url=$ApiBaseUrl"
     Write-Host "[INFO] URL de la API configurada: $ApiBaseUrl"
 }
 
-# Preserve the quoted executable path as one /TR argument for schtasks.exe.
+# En Windows PowerShell 5.1, pasar un string con \" por array (@schtasksArgs)
+# hace que PowerShell omita las comillas externas y schtasks parta la ruta en el
+# espacio de "Program Files". Con ProcessStartInfo.Arguments enviamos la linea
+# exacta a schtasks.exe, compatible con PowerShell 5.1 y PowerShell 7+.
 $TaskRunForSchtasks = $TaskRun.Replace('"', '\"')
 
 # ---------------------------------------------------------------------------
@@ -101,21 +113,23 @@ Write-Host "       Comando  : $TaskRun"
 Write-Host ""
 
 if ($PSCmdlet.ShouldProcess("schtasks", "Crear tarea '$TaskName' para '$UserAccount'")) {
-    $schtasksArgs = @(
-        '/Create',
-        '/TN', $TaskName,
-        '/TR', $TaskRunForSchtasks,
-        '/SC', 'ONLOGON',
-        '/RU', $UserAccount,
-        '/RL', 'HIGHEST',
-        '/IT',
-        '/F'          # Sobreescribir si ya existe (idempotente)
-    )
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'schtasks.exe'
+    $psi.Arguments = "/Create /TN `"$TaskName`" /TR `"$TaskRunForSchtasks`" /SC ONLOGON /RU `"$UserAccount`" /RL HIGHEST /IT /F"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
 
-    $result = & schtasks.exe @schtasksArgs 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "schtasks fallo (codigo $LASTEXITCODE): $result"
-        exit $LASTEXITCODE
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $stdout = $proc.StandardOutput.ReadToEnd()
+    $stderr = $proc.StandardError.ReadToEnd()
+    $proc.WaitForExit()
+
+    $result = ($stdout, $stderr | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join "`n"
+    if ($proc.ExitCode -ne 0) {
+        Write-Error "schtasks fallo (codigo $($proc.ExitCode)): $result"
+        exit $proc.ExitCode
     }
 
     Write-Host $result
