@@ -111,3 +111,41 @@ def test_reset_prod_camino_feliz_no_imprime_la_url(monkeypatch, capsys) -> None:
     salida = capsys.readouterr().out
     assert "3 tablas y 2 tipos" in salida
     assert "servidor" not in salida
+
+
+def _indice(job: dict, texto: str) -> int:
+    for i, paso in enumerate(job["steps"]):
+        if texto in paso.get("run", "") or texto in str(paso.get("uses", "")):
+            return i
+    raise AssertionError(f"ningún paso contiene {texto!r}")
+
+
+def test_el_reset_respalda_cifrado_antes_de_borrar() -> None:
+    job = _flujo("prod-reset")["jobs"]["reset"]
+
+    respaldo = _indice(job, "pg_dump")
+    publicar = _indice(job, "actions/upload-artifact")
+    vaciar = _indice(job, "tools.reset_prod")
+    assert respaldo < publicar < vaciar
+    comandos = _comandos(job)
+    assert "pg_restore\" --list" in comandos  # se comprueba que el respaldo se puede leer
+    assert "-pass env:RESPALDO_CLAVE" in comandos
+    subida = job["steps"][publicar]["with"]
+    assert subida["path"].endswith("respaldo-prod.dump.enc")  # solo se publica cifrado
+    assert subida["if-no-files-found"] == "error"
+    assert 1 <= subida["retention-days"] <= 7
+
+
+@pytest.mark.parametrize(("nombre", "job"), [("prod-seed", "seed"), ("prod-reset", "reset"), ("admin-cli", "cli")])
+def test_en_prod_la_etiqueta_debe_salir_de_main(nombre: str, job: str) -> None:
+    pasos = _flujo(nombre)["jobs"][job]["steps"]
+    checkout = next(p for p in pasos if str(p.get("uses", "")).startswith("actions/checkout"))
+    verificacion = _indice({"steps": pasos}, "merge-base --is-ancestor")
+
+    assert checkout.get("with", {}).get("fetch-depth") == 0
+    assert '"$GITHUB_SHA" origin/main' in pasos[verificacion]["run"]
+    # La verificación va antes de tocar la base
+    primer_secreto = next(i for i, p in enumerate(pasos) if "secrets." in str(p.get("env", {})))
+    assert verificacion < primer_secreto
+    if nombre == "admin-cli":
+        assert pasos[verificacion]["if"] == "inputs.entorno == 'prod'"

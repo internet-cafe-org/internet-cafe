@@ -1,7 +1,8 @@
 name: prod-reset
 
 # QA-18 / OPS-12: borra los datos de producción y la deja recién migrada y sembrada.
-# Vacía el esquema `app` (tools.reset_prod) → alembic upgrade head → prod-seed.
+# Respaldo cifrado (pg_dump) → vacía el esquema `app` (tools.reset_prod) → alembic upgrade head
+# → prod-seed. Si el respaldo falla, no se borra nada.
 # DESTRUCTIVO: pide escribir BORRAR-PROD, solo corre desde una etiqueta `v*` y el
 # environment `prod` exige aprobación en cada job.
 
@@ -50,6 +51,16 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verificar que la etiqueta sale de main
+        working-directory: .
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no apunta a un commit de main."
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -58,22 +69,81 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt
 
-      - name: Vaciar el esquema app
+      # Respaldo recuperable ANTES de borrar: si cualquiera de estos pasos falla, el job se
+      # detiene y "Vaciar el esquema app" no corre.
+      - name: Comprobar los secrets del respaldo
+        working-directory: .
         env:
           DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
-          CONFIRMAR: ${{ inputs.confirmar }}
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
         run: |
           if [ -z "$DATABASE_URL_MIGRATOR" ]; then
             echo "::error::Falta el secret DATABASE_URL_MIGRATOR en el environment prod."
             exit 1
           fi
-          python -m tools.reset_prod --confirmar "$CONFIRMAR"
+          if [ "${#RESPALDO_CLAVE}" -lt 20 ]; then
+            echo "::error::Define el secret RESPALDO_CLAVE (20 caracteres o más) para cifrar el respaldo."
+            exit 1
+          fi
+
+      - name: Instalar pg_dump de la misma versión que el servidor
+        working-directory: .
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+        run: |
+          # pg_dump no puede respaldar un servidor más nuevo que él: se instala la versión de Neon
+          version="$(psql "$DATABASE_URL_MIGRATOR" -Atc 'SHOW server_version_num')"
+          mayor="$((version / 10000))"
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$mayor" > /dev/null
+          echo "PG_BIN=/usr/lib/postgresql/$mayor/bin" >> "$GITHUB_ENV"
+          echo "Servidor PostgreSQL $mayor"
+
+      - name: Respaldar prod (pg_dump cifrado)
+        working-directory: .
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+        run: |
+          umask 077
+          "$PG_BIN/pg_dump" --dbname="$DATABASE_URL_MIGRATOR" --schema=app --format=custom \
+            --no-owner --file="$RUNNER_TEMP/respaldo-prod.dump"
+          # Se comprueba que el archivo se puede leer antes de borrar nada
+          tablas="$("$PG_BIN/pg_restore" --list "$RUNNER_TEMP/respaldo-prod.dump" | grep -c ' TABLE DATA ' || true)"
+          if [ "$tablas" -eq 0 ]; then
+            echo "::error::El respaldo no tiene datos de ninguna tabla; no se borra producción."
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$RUNNER_TEMP/respaldo-prod.dump" -out "$RUNNER_TEMP/respaldo-prod.dump.enc" \
+            -pass env:RESPALDO_CLAVE
+          echo "Respaldo listo: $tablas tablas con datos."
+
+      - name: Publicar el respaldo cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-prod-${{ github.run_id }}
+          path: ${{ runner.temp }}/respaldo-prod.dump.enc
+          retention-days: 5
+          if-no-files-found: error
+
+      - name: Vaciar el esquema app
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: python -m tools.reset_prod --confirmar "$CONFIRMAR"
 
       - name: Migrar con el rol migrador
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATOR }}
           DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
         run: alembic upgrade head
+
+      - name: Borrar los archivos temporales
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/respaldo-prod.dump" "$RUNNER_TEMP/respaldo-prod.dump.enc"
 
   seed:
     needs: reset
