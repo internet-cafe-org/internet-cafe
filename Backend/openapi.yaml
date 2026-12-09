@@ -784,6 +784,8 @@ paths:
           $ref: '#/components/responses/Gone'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/scan/claim:
@@ -1173,6 +1175,8 @@ paths:
                     offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/me/sessions/active:
@@ -1249,6 +1253,8 @@ paths:
                     session: null
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/me/sessions/{id}/end:
     post:
       tags:
@@ -1289,6 +1295,8 @@ paths:
                       duration_s: 1778
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':

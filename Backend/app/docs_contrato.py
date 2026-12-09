@@ -3,6 +3,9 @@
 Sirve ``Backend/openapi.yaml`` en YAML y JSON y publica Swagger UI (``/docs``) y
 ReDoc (``/redoc``) apuntando al contrato en lugar del esquema auto-generado,
 conservando ``/openapi.json`` para la validación interna de la app.
+
+Solo se publican en ``dev`` y ``test`` (``settings.documentacion_publica``). En
+producción todas estas rutas responden 404 igual que una ruta que no existe.
 """
 
 from functools import lru_cache
@@ -10,15 +13,28 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from app.config import settings
+from app.errors import AppError, ErrorCode
 
 RUTA_CONTRATO = Path(__file__).resolve().parents[1] / "openapi.yaml"
 
-router = APIRouter(include_in_schema=False)
+
+def exigir_documentacion_publica() -> None:
+    """Cierra la documentación fuera de ``dev`` y ``test``.
+
+    Raises:
+        AppError: ``NOT_FOUND``, con la misma respuesta de una ruta inexistente,
+            si el entorno no publica la documentación.
+    """
+    if not settings.documentacion_publica:
+        raise AppError(ErrorCode.NOT_FOUND)
+
+
+router = APIRouter(include_in_schema=False, dependencies=[Depends(exigir_documentacion_publica)])
 
 
 @lru_cache(maxsize=1)

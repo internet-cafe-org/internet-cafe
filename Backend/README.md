@@ -76,6 +76,8 @@ La API publica la documentación interactiva directamente desde `openapi.yaml` (
 - Contrato publicado: `GET /contrato/openapi.json` y `GET /contrato/openapi.yaml`
 - Documentación estática sin levantar el servidor: [`docs/api/index.html`](../docs/api/index.html)
 
+> **Solo en `dev` y `test`.** Con `APP_ENV=prod` (o cualquier otro entorno) `/docs`, `/redoc`, `/contrato/openapi.*` y `/openapi.json` responden 404, igual que una ruta que no existe, para no publicar el mapa de la API en producción. Para consultar el contrato de producción usa el archivo estático o el entorno dev.
+
 Si editas `openapi.yaml`, actualiza `contrato.md` y regenera la versión estática desde `Backend/`:
 
 ```bash

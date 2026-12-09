@@ -49,6 +49,10 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
 - **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
 
+### Cuentas no activas (Sprint 5)
+- **Cambia** la autorización con access token: cada petición lee `status` y `role` de la base. Una cuenta bloqueada o sin verificar responde **403 `FORBIDDEN`** aunque su token siga vigente, y quitarle el rol de admin corta `/admin/*` de inmediato (RN-09, RN-12, RF-ADM-08).
+- **Añadido** `403` a `POST /scan/preview`, `GET /me/sessions`, `GET /me/sessions/active` y `POST /me/sessions/{id}/end`, que ya lo podían devolver por esta regla.
+
 ### Corrección de nulos (Sprint 5)
 - **Corrige** `nullable` junto a `$ref`, que OpenAPI 3.0 ignora: `session` de `GET /me/sessions/active` y `end_reason` de `MySession` y `AdminSession` pasan a esquemas en línea con `nullable: true` (los mismos campos que `MySession` y los valores de `SessionEndReason` más `null`, como pide OpenAPI 3.0.3; una prueba unitaria lo comprueba). La API no cambia; ahora la especificación acepta el `null` que ya devolvía.
 
@@ -906,6 +910,8 @@ paths:
           $ref: '#/components/responses/Gone'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/scan/claim:
@@ -1295,6 +1301,8 @@ paths:
                     offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/me/sessions/active:
@@ -1371,6 +1379,8 @@ paths:
                     session: null
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/me/sessions/{id}/end:
     post:
       tags:
@@ -1411,6 +1421,8 @@ paths:
                       duration_s: 1778
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
