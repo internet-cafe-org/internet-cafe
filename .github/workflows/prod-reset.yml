@@ -12,10 +12,10 @@ on:
         description: Escribe "BORRAR-PROD" para borrar todos los datos de producción
         type: string
         required: true
-      codigos:
-        description: Códigos de enrolamiento a generar después del reset (0 a 50)
-        type: number
-        default: 0
+      generar_codigos:
+        description: Generar un código por equipo pendiente después del reset
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,5 +79,5 @@ jobs:
     needs: reset
     uses: ./.github/workflows/prod-seed.yml
     with:
-      codigos: ${{ inputs.codigos }}
+      generar_codigos: ${{ inputs.generar_codigos }}
     secrets: inherit

@@ -9,15 +9,15 @@ name: prod-seed
 on:
   workflow_dispatch:
     inputs:
-      codigos:
-        description: Códigos de enrolamiento a generar (0 a 50)
-        type: number
-        default: 0
+      generar_codigos:
+        description: Un código nuevo por equipo pendiente (invalida los anteriores sin usar)
+        type: boolean
+        default: false
   workflow_call:
     inputs:
-      codigos:
-        type: number
-        default: 0
+      generar_codigos:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,7 +64,7 @@ jobs:
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
           PILOTO_DATOS_JSON: ${{ secrets.PILOTO_DATOS_JSON }}
           CODIGOS_CLAVE: ${{ secrets.CODIGOS_CLAVE }}
-          CODIGOS: ${{ inputs.codigos }}
+          GENERAR_CODIGOS: ${{ inputs.generar_codigos }}
         run: |
           for nombre in DATABASE_URL BLIND_INDEX_KEY DATA_ENC_KEYS SEED_ADMIN_EMAIL SEED_ADMIN_PASSWORD PILOTO_DATOS_JSON; do
             if [ -z "${!nombre}" ]; then
@@ -73,21 +73,21 @@ jobs:
             fi
           done
           # Se comprueba antes de sembrar: sin clave no habría forma segura de entregar los códigos
-          if [ "${CODIGOS:-0}" -gt 0 ] && [ "${#CODIGOS_CLAVE}" -lt 20 ]; then
+          if [ "$GENERAR_CODIGOS" = "true" ] && [ "${#CODIGOS_CLAVE}" -lt 20 ]; then
             echo "::error::Para generar códigos define el secret CODIGOS_CLAVE (20 caracteres o más)."
             exit 1
           fi
           umask 077
           printf '%s' "$PILOTO_DATOS_JSON" > "$RUNNER_TEMP/piloto.json"
-          if [ "${CODIGOS:-0}" -gt 0 ]; then
+          if [ "$GENERAR_CODIGOS" = "true" ]; then
             python -m tools.seed_piloto --datos "$RUNNER_TEMP/piloto.json" \
-              --codigos "$CODIGOS" --salida-codigos "$RUNNER_TEMP/codigos.txt"
+              --generar-codigos --salida-codigos "$RUNNER_TEMP/codigos.txt"
           else
             python -m tools.seed_piloto --datos "$RUNNER_TEMP/piloto.json"
           fi
 
       - name: Cifrar los códigos de enrolamiento
-        if: inputs.codigos > 0
+        if: inputs.generar_codigos
         env:
           CODIGOS_CLAVE: ${{ secrets.CODIGOS_CLAVE }}
         run: |
@@ -96,7 +96,7 @@ jobs:
             -pass env:CODIGOS_CLAVE
 
       - name: Publicar los códigos cifrados
-        if: inputs.codigos > 0
+        if: inputs.generar_codigos
         uses: actions/upload-artifact@v4
         with:
           name: codigos-enrolamiento-prod
