@@ -164,7 +164,7 @@ def test_exige_un_correo_real_para_el_admin(correo, tmp_path: Path, monkeypatch,
 
 def test_codigos_sin_archivo_de_salida_se_rechazan(tmp_path: Path, monkeypatch, capsys) -> None:
     _entorno(monkeypatch)
-    assert seed_piloto.main(["--datos", str(_archivo(tmp_path, _datos())), "--codigos", "3"]) == 2
+    assert seed_piloto.main(["--datos", str(_archivo(tmp_path, _datos())), "--generar-codigos"]) == 2
     assert "--salida-codigos" in capsys.readouterr().err
 
 
@@ -178,3 +178,8 @@ def test_solo_validar_falla_con_la_plantilla(monkeypatch, capsys) -> None:
     _entorno(monkeypatch, APP_ENV=None)
     assert seed_piloto.main(["--datos", str(EJEMPLO), "--solo-validar"]) == 1
     assert "plantilla" in capsys.readouterr().err
+
+def test_ya_no_acepta_un_numero_de_codigos(tmp_path: Path) -> None:
+    # El reparto es siempre un código por equipo pendiente: no hay --codigos N
+    with pytest.raises(SystemExit):
+        seed_piloto.main(["--datos", str(_archivo(tmp_path, _datos())), "--codigos", "2"])

@@ -145,6 +145,21 @@ Los datos salen de un JSON (plantilla en `Backend/tools/datos/piloto.ejemplo.jso
 el texto `REEMPLAZAR`, la semilla se niega a correr. Es idempotente y no toca equipos ya enrolados.
 Los códigos salen en claro solo en el archivo de `--salida-codigos` y en la base queda su SHA-256.
 
+**Códigos de enrolamiento.** Con `--generar-codigos` cada equipo **pendiente** recibe exactamente
+**un** código nuevo; los equipos ya enrolados no reciben ninguno. Antes de crearlo, la semilla
+invalida (`used_at`) los códigos anteriores sin usar de ese equipo, igual que BE-13
+(`POST /admin/machines/{id}/enrollment-code`). Por eso, después de cualquier número de corridas,
+cada equipo pendiente tiene un solo código vigente: el del **último** archivo de códigos. Los
+archivos de corridas anteriores dejan de servir. Si hay más de 50 equipos pendientes, la semilla se
+niega a generar códigos. Sin `--generar-codigos` no se crea ni se invalida ningún código.
+
+**Administrador.** Si `SEED_ADMIN_EMAIL` ya existe en la base, la semilla no crea otro usuario: le
+**restablece la contraseña** con `SEED_ADMIN_PASSWORD` y lo deja como **admin activo**, aunque antes
+fuera estudiante o estuviera suspendido. Es intencional (sirve para recuperar el acceso del
+administrador), pero hay que tenerlo en cuenta: **repetir la semilla restablece la contraseña del
+admin con `SEED_ADMIN_PASSWORD`**. Si el administrador cambió su contraseña desde la aplicación,
+actualiza primero el secret o la perderá en la siguiente corrida.
+
 | Nombre | Tipo | Valor |
 |---|---|---|
 | `DATABASE_URL` | secret | Neon prod con `svc_migrator` |
@@ -154,6 +169,7 @@ Los códigos salen en claro solo en el archivo de `--salida-codigos` y en la bas
 | `SEED_ADMIN_PASSWORD` | secret | Contraseña inicial (10 a 128 caracteres) |
 
 Validar el archivo sin tocar la base: `python -m tools.seed_piloto --datos piloto.json --solo-validar`.
+Generar los códigos: `python -m tools.seed_piloto --datos piloto.json --generar-codigos --salida-codigos codigos.txt`.
 El workflow que lee estos secretos es QA-18.
 
 ## 6. Verificación
