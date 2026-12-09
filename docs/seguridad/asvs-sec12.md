@@ -1,8 +1,8 @@
-﻿# Verificación OWASP ASVS, Escaneos de Dependencias y Análisis Dinámico (SEC-12)
+# Verificación OWASP ASVS, Escaneos de Dependencias y Análisis Dinámico (SEC-12)
 
-**Proyecto:** Registro de Acceso QR · MVP  
-**Historia:** HU-29 (#53) · **Tarea:** SEC-12 (#89)  
-**Fecha de evaluación:** 02/12/2026  
+**Proyecto:** Registro de Acceso QR · MVP
+**Historia:** HU-29 (#53) · **Tarea:** SEC-12 (#89)
+**Fecha de evaluación:** 02/12/2026
 
 ---
 
@@ -11,9 +11,9 @@
 Este informe documenta los resultados de las verificaciones de seguridad aplicadas al repositorio `internet-cafe` para el cierre de la tarea **SEC-12**:
 
 1. **Análisis de composición de software (SCA):** `pip-audit` (Python/FastAPI) y `npm audit` (Node/Frontend) sin vulnerabilidades conocidas en dependencias de producción.
-2. **Análisis estático (SAST / CodeQL):** Verificado el estado de *Code scanning* en GitHub Security.
+2. **Análisis estático (SAST / CodeQL):** Verificado el estado de *Code scanning* en GitHub Security (`Code scanning is not enabled`).
 3. **Verificación de requisitos OWASP ASVS v4.0 (Nivel 1 / Nivel 2 aplicable):** Revisión directa sobre el código fuente del backend (`Backend/app/`).
-4. **Análisis dinámico (OWASP ZAP Baseline):** Estado de ejecución y bloqueos operativos sobre el entorno `dev`.
+4. **Análisis dinámico (OWASP ZAP Baseline):** Preparado y pendiente de autorización y acceso a la URL del entorno `dev`.
 
 ---
 
@@ -23,7 +23,7 @@ Este informe documenta los resultados de las verificaciones de seguridad aplicad
 |---|---|---|---|---|
 | `pip-audit -r requirements.txt` | Dependencias Python (Backend FastAPI) | **0 vulnerabilidades conocidas** | 01/12/2026 | Sin paquetes vulnerables en producción. |
 | `npm audit --omit=dev` | Dependencias JavaScript de producción | **0 vulnerabilidades** | 02/12/2026 | Ejecutado con `--omit=dev` (solo dependencias de producción). |
-| `GitHub CodeQL (Code scanning)` | Análisis estático del repositorio | **No habilitado (0 alertas abiertas)** | 02/12/2026 | Verificado en *GitHub → Security and quality → Code scanning* (`Code scanning is not enabled`). Se recomienda activar el workflow por defecto de CodeQL para Python y JavaScript/TypeScript. |
+| `GitHub CodeQL (Code scanning)` | Análisis estático del repositorio | **No habilitado (0 alertas abiertas)** | 02/12/2026 | Verificado en *GitHub → Security and quality → Code scanning* (`Code scanning is not enabled`). Se recomienda activar el workflow por defecto de CodeQL para Python y JavaScript/TypeScript antes de pasar a producción. |
 | `Gitleaks` (CI `ci-ok`) | Detección de secretos en commits | **Activo y en verde** | 02/12/2026 | Ejecutado automáticamente en cada Pull Request. |
 
 ---
@@ -51,30 +51,30 @@ Este informe documenta los resultados de las verificaciones de seguridad aplicad
 
 | ID ASVS | Requisito | Estado | Evidencia en el código (`internet-cafe`) |
 |---|---|---|---|
-| **V4.1.1 / V4.1.3** | Aplicación del principio de mínimo privilegio y control de acceso en el lado del servidor. | **Cumple** | Separación de roles en PostgreSQL (`svc_migrator` exclusivo para migraciones y rol de aplicación sin permisos DDL) y endpoints protegidos por rol (`admin` vs usuario). |
-| **V13.1.1 / V13.2** | Autenticación e integridad en las comunicaciones máquina-a-máquina (cliente de escritorio). | **Cumple** | Firma asimétrica por petición conforme a **RFC 9421** (`MACHINE_AUTH_MODE=signature`, modo `dual` retirado en `SEC-14`). |
+| **V4.1.1 / V4.1.3** | Aplicación del principio de mínimo privilegio y control de acceso en el lado del servidor. | **Cumple** | Separación de roles en PostgreSQL (`svc_migrator` exclusivo para migraciones DDL y rol de aplicación con permisos DML mínimos) y validación de autorización por rol en el servidor (`require_admin` / usuario autenticado en `Backend/app/dependencies/`). |
+| **V13.1.1 / V13.2** | Autenticación e integridad en las comunicaciones máquina-a-máquina (cliente de escritorio). | **Cumple** | Autenticación mediante firmas HTTP asimétricas conforme a **RFC 9421** (`MACHINE_AUTH_MODE=signature`, modo de transición `dual` retirado en `SEC-14`) con verificación de marca de tiempo, nonce y cuerpo de petición. |
 
 ### 3.4 Capítulo V6 y V8: Criptografía almacenada y protección de datos
 
 | ID ASVS | Requisito | Estado | Evidencia en el código (`internet-cafe`) |
 |---|---|---|---|
-| **V6.2.1 / V6.2.2** | Cifrado de datos personales sensibles en reposo mediante algoritmos autenticados modernos. | **Cumple** | Cifrado **AES-256-GCM** (`email_ct`, `full_name_ct`, `student_code_ct`) con AAD `tabla.columna` e índices ciegos **HMAC-SHA256**. |
-| **V8.3.4** | Los registros de auditoría no almacenan credenciales, tokens ni datos personales en claro. | **Cumple** | Bitácora `audit_logs` sanitizada sin exposición de secretos ni PII en claro. |
+| **V6.2.1 / V6.2.2** | Cifrado de datos personales sensibles en reposo mediante algoritmos autenticados modernos. | **Cumple** | Cifrado autenticado **AES-256-GCM** (`email_ct`, `full_name_ct`, `student_code_ct`) vinculado al contexto de columna mediante AAD (`tabla.columna`), junto con índices ciegos **HMAC-SHA256** para búsquedas sin descifrado. |
+| **V8.3.4** | Los registros de auditoría no almacenan credenciales, tokens ni datos personales en claro. | **Cumple** | Bitácora `audit_logs` sanitizada: registra eventos, identificadores internos y metadatos operativos sin almacenar contraseñas, tokens de sesión ni PII en texto claro. |
 
 ### 3.5 Capítulo V14: Configuración y gestión de secretos
 
 | ID ASVS | Requisito | Estado | Evidencia en el código (`internet-cafe`) |
 |---|---|---|---|
 | **V14.2.1** | Los componentes de terceros se verifican contra vulnerabilidades conocidas. | **Cumple** | Verificado mediante `pip-audit` y `npm audit` (Sección 2). |
-| **V14.3.3** | Las credenciales y llaves criptográficas no están codificadas en el repositorio. | **Cumple** | Secretos gestionados en *GitHub Environments* (`dev` / `prod`) y validados por `gitleaks` en CI. |
+| **V14.3.3** | Las credenciales y llaves criptográficas no están codificadas en el repositorio. | **Cumple** | Secretos gestionados en *GitHub Environments* (`dev` / `prod`) y validados automáticamente por `gitleaks` en CI. |
 
 ---
 
 ## 4. Análisis dinámico con OWASP ZAP Baseline (`dev`)
 
-* **Entorno objetivo:** Entorno `dev` del proyecto (`DEV_API_URL` en Render y `DEV_WEB_URL` en Vercel, definidos en `docs/ops/despliegue-dev.md`).
-* **Estado:** **Pendiente / Bloqueado por permisos de acceso al entorno.**
-* **Detalle del bloqueo:** Las variables `DEV_API_URL` y `DEV_WEB_URL` se encuentran almacenadas en *Settings → Environments → dev* del repositorio, sección restringida exclusivamente a administradores (*"You don't have access to repository options"*). Adicionalmente, por política de seguridad del proyecto, el escaneo activo/pasivo contra infraestructura desplegada requiere autorización explícita del responsable del entorno `dev`.
+* **Entorno objetivo:** Entorno `dev` del proyecto (`DEV_API_URL` en Render y `DEV_WEB_URL` en Vercel, referenciados en `docs/ops/despliegue-dev.md`).
+* **Estado:** **Pendiente / Bloqueado por permisos de acceso al entorno y autorización.**
+* **Detalle del bloqueo:** Las variables `DEV_API_URL` y `DEV_WEB_URL` residen en *Settings → Environments → dev* del repositorio, sección restringida a administradores (*"You don't have access to repository options"*). Asimismo, por política de seguridad del proyecto, todo escaneo dinámico contra infraestructura desplegada requiere autorización explícita del responsable del entorno `dev`.
 * **Comando listo para ejecución inmediata tras habilitar URL y autorización:**
   ```bash
   docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "\$DEV_API_URL" -J zap-report.json
@@ -87,4 +87,4 @@ Este informe documenta los resultados de las verificaciones de seguridad aplicad
 1. **Controles de código y dependencias:** El proyecto cumple satisfactoriamente los controles críticos de OWASP ASVS (Argon2id, cookies `HttpOnly`/`Secure`/`SameSite=Strict`, cifrado AES-256-GCM y firmas RFC 9421) y presenta **0 vulnerabilidades** en `pip-audit` y `npm audit --omit=dev`.
 2. **Acciones pendientes recomendadas:**
    * Habilitar **GitHub CodeQL** en *Security and quality → Code scanning* para cobertura continua de análisis estático.
-   * Compartir las URLs de `dev` (`DEV_API_URL` / `DEV_WEB_URL`) y ejecutar el escaneo `zap-baseline.py` antes del paso a producción.
+   * Compartir las URLs de `dev` (`DEV_API_URL` / `DEV_WEB_URL`) y autorizar la ejecución de `zap-baseline.py` antes del paso a producción.
