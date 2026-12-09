@@ -1,4 +1,4 @@
-﻿# Documento de Seguridad del Sistema (SEC-13)
+# Documento de Seguridad del Sistema (SEC-13)
 
 **Proyecto:** Registro de Acceso QR · MVP  
 **Historia:** HU-40 (#54) · **Tarea:** SEC-13 (#75)  
