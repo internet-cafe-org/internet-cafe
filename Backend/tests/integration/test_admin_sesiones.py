@@ -96,6 +96,7 @@ async def admin_user(sesiones: async_sessionmaker[AsyncSession]) -> User:
             student_code_bidx=pii.indice_ciego("999"),
             password_hash="no-es-un-hash",
             role=UserRole.admin,
+            status=UserStatus.active,
             privacy_consent_at=datetime.now(UTC),
         )
         db.add(admin)

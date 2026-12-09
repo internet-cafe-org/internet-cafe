@@ -49,6 +49,10 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
 - **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
 
+### Cuentas no activas (Sprint 5)
+- **Cambia** la autorización con access token: cada petición lee `status` y `role` de la base. Una cuenta bloqueada o sin verificar responde **403 `FORBIDDEN`** aunque su token siga vigente, y quitarle el rol de admin corta `/admin/*` de inmediato (RN-09, RN-12, RF-ADM-08).
+- **Añadido** `403` a `POST /scan/preview`, `GET /me/sessions`, `GET /me/sessions/active` y `POST /me/sessions/{id}/end`, que ya lo podían devolver por esta regla.
+
 ### v0.2 respecto a v0.1
 - **Nuevo** `POST /machine/heartbeat`, `GET /machine/sessions/current`, `POST /machine/sessions/current/end`.
 - **Nuevo** `GET /me`, `GET /me/sessions`, `GET /me/sessions/active`, `POST /me/sessions/{id}/end`.
@@ -903,6 +907,8 @@ paths:
           $ref: '#/components/responses/Gone'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/scan/claim:
@@ -1292,6 +1298,8 @@ paths:
                     offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/me/sessions/active:
@@ -1332,6 +1340,8 @@ paths:
                     session: null
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/me/sessions/{id}/end:
     post:
       tags:
@@ -1372,6 +1382,8 @@ paths:
                       duration_s: 1778
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':

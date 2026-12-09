@@ -1,6 +1,7 @@
 """Dependencias de autorización de FastAPI (SEC-04).
 
-- require_user: valida el access token ES256 y devuelve el usuario.
+- require_user: valida el access token ES256 y comprueba en la base que la cuenta
+  siga activa; el rol se toma de la base, no del token.
 - require_admin: exige además role = admin.
 - require_machine: autentica al equipo por la firma RFC 9421 de cada petición
   (SEC-07, ``app.security.firma``). Es el único camino: SEC-14 retiró la
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import fijar_contexto_rls, obtener_base_datos
 from app.jwt import InvalidTokenError, TokenExpiredError, verify_access_token
-from app.models import Machine, MachineStatus, UserRole
+from app.models import Machine, MachineStatus, User, UserRole, UserStatus
 from app.security import firma
 
 _bearer = HTTPBearer(auto_error=False)
@@ -25,7 +26,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 @dataclass(frozen=True)
 class CurrentUser:
-    """Usuario autenticado, tomado de los claims del access token."""
+    """Usuario autenticado: id del access token; rol leído de la base en cada petición."""
 
     id: uuid.UUID
     role: UserRole
@@ -52,9 +53,25 @@ async def require_user(
     credenciales: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: AsyncSession = Depends(obtener_base_datos),
 ) -> CurrentUser:
-    """Exige un access token válido en Authorization: Bearer.
+    """Exige un access token válido de una cuenta que siga activa.
 
-    Con el token validado fija ``app.user_id`` para la RLS (ST-SEC-05).
+    El access token dura 10 minutos. Para que bloquear una cuenta (RN-09, RN-12)
+    o quitarle el rol de admin (RF-ADM-08) tenga efecto de inmediato, cada
+    petición lee ``status`` y ``role`` de la base en vez de confiar en el token.
+    Con la cuenta validada fija ``app.user_id`` para la RLS (ST-SEC-05).
+
+    Args:
+        credenciales: Cabecera ``Authorization: Bearer``.
+        db: Sesión de base de datos.
+
+    Returns:
+        El usuario con el rol vigente en la base.
+
+    Raises:
+        HTTPException: 401 ``AUTH_TOKEN_EXPIRED`` si el token venció; 401
+            ``AUTH_INVALID_CREDENTIALS`` si falta, es inválido o la cuenta ya no
+            existe; 403 ``FORBIDDEN`` si la cuenta no está activa (bloqueada o
+            sin verificar), como ya respondía ``GET /me``.
     """
     if credenciales is None:
         raise _error(401, "AUTH_INVALID_CREDENTIALS")
@@ -66,15 +83,33 @@ async def require_user(
         raise _error(401, "AUTH_INVALID_CREDENTIALS") from None
 
     try:
-        usuario = CurrentUser(id=uuid.UUID(claims["sub"]), role=UserRole(claims["role"]))
+        user_id = uuid.UUID(claims["sub"])
     except ValueError:
         raise _error(401, "AUTH_INVALID_CREDENTIALS") from None
+
+    consulta = select(User.role, User.status).where(User.id == user_id)
+    cuenta = (await db.execute(consulta)).one_or_none()
+    if cuenta is None:
+        raise _error(401, "AUTH_INVALID_CREDENTIALS")
+    if cuenta.status != UserStatus.active:
+        raise _error(403, "FORBIDDEN")
+    usuario = CurrentUser(id=user_id, role=cuenta.role)
     await fijar_contexto_rls(db, user_id=usuario.id)
     return usuario
 
 
 async def require_admin(usuario: CurrentUser = Depends(require_user)) -> CurrentUser:
-    """Exige un usuario con rol admin."""
+    """Exige un usuario con rol admin según la base (``require_user`` ya lo leyó).
+
+    Args:
+        usuario: Usuario autenticado.
+
+    Returns:
+        El mismo usuario.
+
+    Raises:
+        HTTPException: 403 ``FORBIDDEN`` si no es admin.
+    """
     if usuario.role != UserRole.admin:
         raise _error(403, "FORBIDDEN")
     return usuario
