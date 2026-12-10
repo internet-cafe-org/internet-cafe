@@ -21,6 +21,7 @@ from starlette.responses import JSONResponse
 
 from app.config import settings
 from app.database import SesionTareas, obtener_base_datos
+from app.docs_contrato import router as docs_contrato_router
 from app.error_handlers import registrar_manejadores
 from app.errors import PROBLEM_MEDIA_TYPE, AppError, ErrorCode
 from app.logger import configurar_logger
@@ -234,6 +235,10 @@ app = FastAPI(
     version="0.2.1",
     description="Servidor API REST para la gestión del sistema de internet café.",
     lifespan=ciclo_de_vida,
+    docs_url=None,
+    redoc_url=None,
+    # El esquema generado por FastAPI solo se publica donde se publica la documentación.
+    openapi_url="/openapi.json" if settings.documentacion_publica else None,
 )
 
 registrar_manejadores(app)
@@ -249,6 +254,7 @@ if settings.hosts_permitidos:
 app.add_middleware(LimiteCuerpoMiddleware)
 app.add_middleware(CabecerasSeguridadMiddleware)
 
+app.include_router(docs_contrato_router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(machine.router, prefix="/api/v1")
 app.include_router(scan.router, prefix="/api/v1")
