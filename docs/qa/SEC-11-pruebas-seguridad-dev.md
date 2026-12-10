@@ -55,7 +55,7 @@ Objetivo: comprobar que los logs de dev no guardan datos personales ni secretos 
 Pasos:
 
 1. Corre primero el script de la sección 1 y usa la app un rato (registro, login, escaneo de un QR, cerrar sesión), para que haya actividad en los logs.
-2. En Render, abre el servicio `internet-cafe-backend-dev` → Logs, y revisa la última hora.
+2. En Render, abre el servicio `internet-cafe` (`internet-cafe-tq03.onrender.com`) → Logs, y revisa la última hora.
 3. Busca, una por una, estas palabras: tu correo, `@unipamplona`, `password`, `contraseña`, `Bearer`, `eyJ` (inicio de un JWT), `refresh`, `X-Machine-Key` y el código OTP que recibiste por correo.
 4. Lo esperado: ninguna aparece con un valor real. Los eventos deben mostrar solo identificadores (`user_id`, `machine_id`) y motivos (`contrasena_incorrecta`, `origen_no_permitido`).
 5. Revisa también que los 403 de CSRF y los 429 del script aparezcan como eventos (`auth.origen`, rate limit), sin el correo en claro.
@@ -66,14 +66,53 @@ Si aparece un correo, una contraseña, un token o un código, es un defecto alto
 
 Tras 5 contraseñas incorrectas la cuenta se bloquea 15 minutos y el login responde `AUTH_ACCOUNT_LOCKED` (423). Una cuenta que no existe nunca se bloquea, así que con 6 intentos alguien podría saber si un correo está registrado.
 
-No es un defecto: el comportamiento lo exige RF-AUT-06. Lo frena el rate limit por IP y por cuenta, y deja rastro en los logs. Queda como riesgo aceptado.
+No es un defecto: el comportamiento lo exige RF-AUT-06. Lo frena el rate limit por IP y por cuenta, y deja rastro en los logs. Queda como riesgo aceptado, pero depende de que el rate limit por IP funcione, y hoy no funciona (ver sección 5).
 
 ## 5. Resultados
 
-Llenar al terminar las pruebas en dev:
+### Script automático
 
-- Fecha y quién las corrió:
-- Informe del script (pegar `informe-sec11.md`):
-- MITM con el `.msi`: pasó / falló, con lo observado:
-- Revisión de logs: pasó / falló, con lo observado:
-- Defectos abiertos (número de issue):
+Corrido por Wilson Villamizar contra dev (web `internet-cafe-dev.vercel.app`, API `internet-cafe-tq03.onrender.com`).
+
+Corrida del 10/12/2026 (19:58 UTC): 10 comprobaciones, 6 OK, 1 FALLA y 2 AVISO.
+
+- **OK** · Cabeceras de la web: presentes: Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security
+- **OK** · HTTPS obligatorio: http responde 308 hacia https
+- **OK** · Cabeceras de la API: presentes: X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security
+- **OK** · CSRF con Origin ajeno en /auth/refresh: ajeno → 403 FORBIDDEN; legítimo → 401
+- **OK** · CSRF con Origin ajeno en /auth/logout: ajeno → 403 FORBIDDEN; legítimo → 204
+- **OK** · CORS con origen ajeno: el origen ajeno no recibe Access-Control-Allow-Origin
+- **AVISO** · Enumeración en el login: sin --correo-existente no se puede comparar
+- **AVISO** · Enumeración en la recuperación de contraseña: sin --correo-existente no se puede comparar
+- **OK** · Credencial provisional retirada (SEC-14): X-Machine-Key no autentica: 401 MACHINE_SIGNATURE_INVALID
+- **FALLA** · Rate limit a través de Vercel con X-Forwarded-For falso: 15 intentos sin 429: el límite por IP no actúa o se salta
+
+Enumeración: en la corrida del 02/12, el login con una cuenta real dio la misma respuesta (401) que con una inexistente, con 1 ms de diferencia, así que pasó. La recuperación de contraseña quedó pendiente: esa vez se usó un correo mal escrito (la API respondió 422 por validación, no fue un defecto), y esta corrida se hizo sin cuenta real. El script ahora rechaza correos mal escritos. Para cerrarla hay que correrlo con una cuenta de prueba de dev.
+
+### Defecto: el rate limit por IP del login no funciona en dev
+
+Qué se probó: muchos logins seguidos con correos que no existen. Lo esperado es que desde el intento 11 la API responda 429.
+
+Lo que pasó:
+
+1. 27/11, directo a Render: 10 respuestas 401 y desde el intento 11 responde 429. Funcionaba.
+2. 02/12, por Vercel, con y sin `X-Forwarded-For` falso: 15 respuestas 401, ningún 429.
+3. 02/12, directo a Render: 10 respuestas 401 y luego 429.
+4. 04/12 (revisión del PR), 14 logins sin falsificar `X-Forwarded-For`, por Vercel y directo a Render: los 28 respondieron 401, ningún 429.
+
+Conclusión: por la web nunca bloqueó, y desde el 04/12 tampoco bloquea directo a Render. Hay dos causas posibles:
+
+1. Cambió `RATE_LIMIT_ENABLED` en Render dev después del 02/12.
+2. La cadena de `X-Forwarded-For` no tiene los saltos que espera `RATE_LIMIT_SALTOS_WEB=2` (`app/security/limites.py`, función `ip_del_cliente`), y la app toma una IP que cambia en cada petición.
+
+Impacto: el bloqueo por cuenta (RF-AUT-06) sigue funcionando, pero se pueden probar contraseñas contra muchas cuentas y pedir correos de recuperación sin límite. También deja sin freno la enumeración por bloqueo de la sección 4. Severidad propuesta: alta.
+
+Lo corrige Backend, revisando la variable y los logs en el panel de Render. Issue: <!-- ISSUE -->pendiente de crear.
+
+### MITM con el `.msi`
+
+<!-- MITM -->Pendiente.
+
+### Revisión de logs
+
+La hace Backend en el panel de Render, junto con el defecto de arriba, porque quien corrió las pruebas no tiene acceso a los logs.

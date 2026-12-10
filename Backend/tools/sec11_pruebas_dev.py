@@ -25,6 +25,7 @@ La prueba de rate limit deja bloqueada tu IP en el login durante un minuto.
 
 import argparse
 import asyncio
+import re
 import secrets
 import statistics
 import sys
@@ -348,12 +349,19 @@ async def _principal(args: argparse.Namespace) -> int:
     return 1 if any(r.estado == "FALLA" for r in resultados) else 0
 
 
+def _correo(valor: str) -> str:
+    """Rechaza correos mal escritos: la API respondería 422 y la prueba no serviría."""
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", valor) or "<" in valor:
+        raise argparse.ArgumentTypeError(f"correo no válido: {valor!r} (usa el de tu cuenta real de dev)")
+    return valor
+
+
 def main() -> None:
     """Punto de entrada de la línea de comandos."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--web", default=WEB_DEV, help="URL de la web en Vercel")
     parser.add_argument("--api", default=API_DEV, help="URL de la API en Render")
-    parser.add_argument("--correo-existente", help="correo de una cuenta real de dev (la tuya)")
+    parser.add_argument("--correo-existente", type=_correo, help="correo de una cuenta real de dev (la tuya)")
     parser.add_argument("--salida", help="archivo donde guardar el informe")
     sys.exit(asyncio.run(_principal(parser.parse_args())))
 
