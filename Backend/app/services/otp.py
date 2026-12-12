@@ -197,10 +197,12 @@ async def consumir_otp(
         Fila de ``EmailCode`` ya marcada como consumida.
 
     Raises:
-        OtpInvalidoError: Si no hay código o los dígitos no coinciden (suma 1 intento).
-        OtpYaUsadoError: Si el código más reciente ya estaba consumido.
+        OtpInvalidoError: Si no hay código o los dígitos no coinciden (suma 1
+            intento si el código sigue vigente).
+        OtpYaUsadoError: Si el código enviado coincide con uno ya consumido.
         OtpIntentosAgotadosError: Si ya alcanzó los 5 intentos fallidos.
-        OtpExpiradoError: Si superó los 10 minutos de vigencia.
+        OtpExpiradoError: Si el código enviado coincide pero superó los 10
+            minutos de vigencia.
     """
     marca = ahora or datetime.now(UTC)
     registro = await db.scalar(
@@ -219,21 +221,19 @@ async def consumir_otp(
     )
     if registro is None:
         raise OtpInvalidoError()
+    # Un código consumido o vencido solo se reporta como tal si el código enviado
+    # coincide; con cualquier otro responde como un correo inexistente
+    # (OTP_INVALID), para no revelar qué cuentas existen o ya están verificadas.
+    coincide = constant_time_compare(
+        hash_codigo(codigo, user_id, proposito.value), registro.code_hash
+    )
     if registro.consumed_at is not None:
-        raise OtpYaUsadoError()
+        raise OtpYaUsadoError() if coincide else OtpInvalidoError()
     if registro.attempts >= OTP_MAX_INTENTOS:
         raise OtpIntentosAgotadosError()
     if marca >= registro.expires_at:
-        raise OtpExpiradoError()
-    if not verificar(
-        codigo,
-        user_id,
-        proposito.value,
-        registro.code_hash,
-        registro.attempts,
-        registro.expires_at,
-        marca,
-    ):
+        raise OtpExpiradoError() if coincide else OtpInvalidoError()
+    if not coincide:
         registro.attempts += 1
         await db.flush()
         raise OtpInvalidoError()
