@@ -188,3 +188,88 @@ def _peticion(xff: str | None, ip_socket: str = "192.0.2.10") -> Request:
 def test_ip_del_cliente(xff, origen, esperada):
     """Solo se confía en los saltos configurados; si faltan, se usa la IP del socket."""
     assert limites.ip_del_cliente(_peticion(xff), origen) == esperada
+
+
+def _peticion_con(cabeceras: dict[str, str], ip_socket: str = "192.0.2.10") -> Request:
+    """Arma una petición ASGI mínima con las cabeceras dadas.
+
+    Args:
+        cabeceras: Cabeceras de la petición.
+        ip_socket: IP del socket.
+
+    Returns:
+        La petición.
+    """
+    crudas = [(k.lower().encode(), v.encode()) for k, v in cabeceras.items()]
+    return Request({"type": "http", "headers": crudas, "client": (ip_socket, 1234)})
+
+
+def test_la_cabecera_del_borde_tiene_prioridad(monkeypatch):
+    """Con RATE_LIMIT_CABECERA_IP_* definida, manda la cabecera del borde, no XFF."""
+    monkeypatch.setattr(settings, "rate_limit_cabecera_ip_equipo", "True-Client-IP")
+    peticion = _peticion_con(
+        {"X-Forwarded-For": "6.6.6.6, 10.0.0.1", "True-Client-IP": "203.0.113.7"}
+    )
+
+    assert limites.ip_del_cliente(peticion, limites.Origen.EQUIPO) == "203.0.113.7"
+    # La web tiene su propia variable, que sigue vacía: usa los saltos.
+    assert limites.ip_del_cliente(peticion, limites.Origen.WEB) == "6.6.6.6"
+
+
+def test_sin_la_cabecera_del_borde_se_usan_los_saltos(monkeypatch):
+    """Si la cabecera configurada no llega, se vuelve a X-Forwarded-For."""
+    monkeypatch.setattr(settings, "rate_limit_cabecera_ip_web", "cf-connecting-ip")
+    peticion = _peticion_con({"X-Forwarded-For": "6.6.6.6, 203.0.113.7, 10.0.0.1"})
+
+    assert limites.ip_del_cliente(peticion, limites.Origen.WEB) == "203.0.113.7"
+
+
+async def test_limite_por_ip_con_cabecera_del_borde(cliente, monkeypatch):
+    """Con la cabecera del borde, rotar X-Forwarded-For ya no evita el 429."""
+    monkeypatch.setattr(settings, "rate_limit_por_ip", 3)
+    monkeypatch.setattr(settings, "rate_limit_cabecera_ip_web", "true-client-ip")
+
+    respuestas = [
+        await _login(
+            cliente,
+            correo=f"borde{i}@test.invalid",
+            headers={"True-Client-IP": "203.0.113.7", "X-Forwarded-For": f"1.1.{i}.1, 10.0.{i}.1"},
+        )
+        for i in range(4)
+    ]
+
+    assert [r.status_code for r in respuestas] == [401, 401, 401, 429]
+
+
+async def test_diagnostico_no_escribe_ips(cliente, monkeypatch):
+    """El diagnóstico registra la forma de las cabeceras, nunca las IPs."""
+    monkeypatch.setattr(settings, "rate_limit_diagnostico", True)
+    registros = []
+    monkeypatch.setattr(
+        limites.logger, "info", lambda msg, extra=None: registros.append(extra["datos"])
+    )
+    cabeceras = {"X-Forwarded-For": "198.51.100.23, 203.0.113.77", "True-Client-IP": "198.51.100.23"}
+
+    for i in range(2):
+        await _login(cliente, correo=f"diag{i}@test.invalid", headers=cabeceras)
+
+    assert len(registros) == 2
+    datos = registros[0]
+    assert datos["evento"] == "seguridad.ip_diagnostico"
+    assert datos["xff_entradas"] == 2
+    assert set(datos["cabeceras"]) == {"true-client-ip"}
+    # La misma IP da la misma huella en el proceso, así se ve qué posición es estable.
+    assert datos["xff_huellas"][0] == datos["cabeceras"]["true-client-ip"]
+    assert registros[1]["xff_huellas"] == datos["xff_huellas"]
+    texto = str(registros)
+    assert "198.51.100.23" not in texto and "203.0.113.77" not in texto
+
+
+async def test_sin_diagnostico_no_hay_registro(cliente, monkeypatch):
+    """Apagado por defecto: no se registra nada extra."""
+    registros = []
+    monkeypatch.setattr(limites.logger, "info", lambda *a, **k: registros.append(a))
+
+    await _login(cliente, correo="nodiag@test.invalid")
+
+    assert registros == []

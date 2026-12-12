@@ -1,0 +1,13 @@
+{
+  "salas": [
+    {
+      "nombre": "REEMPLAZAR: nombre real de la sala (PEND-07)",
+      "edificio": "REEMPLAZAR: edificio o bloque",
+      "equipos": [
+        { "codigo": "PC-A", "modo": "pasivo" },
+        { "codigo": "PC-B", "modo": "pasivo" },
+        { "codigo": "PC-C", "modo": "kiosco" }
+      ]
+    }
+  ]
+}

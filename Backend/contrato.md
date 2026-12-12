@@ -45,6 +45,18 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Nuevo** `PATCH /admin/users/{id}`: edita `role` y `status`. Bloquear revoca los refresh tokens y cierra la sesión abierta con `admin_forced`, igual que `admin_cli block-user`.
 - **Nuevos** esquemas `AdminUser`, `AdminUsersPage` y `UserPatch`.
 
+### BE-17 (Sprint 5)
+- **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
+- **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
+
+### Códigos OTP sin enumeración (Sprint 5)
+- **Cambia** `POST /auth/verify-email` y `POST /auth/password/reset`: `OTP_ALREADY_USED` (409) y `OTP_EXPIRED` solo se responden si el código enviado es el correcto; con cualquier otro código responden `OTP_INVALID` (400), igual que un correo inexistente. Así no se revela qué cuentas existen o ya están verificadas. El esquema no cambia.
+- **Corrige** el `code` de 6 dígitos: la API ya solo acepta dígitos ASCII `0-9`, como dice el patrón del contrato (`\d` en JSON Schema es ASCII); antes aceptaba dígitos de otros alfabetos.
+
+### Cuentas no activas (Sprint 5)
+- **Cambia** la autorización con access token: cada petición lee `status` y `role` de la base. Una cuenta bloqueada o sin verificar responde **403 `FORBIDDEN`** aunque su token siga vigente, y quitarle el rol de admin corta `/admin/*` de inmediato (RN-09, RN-12, RF-ADM-08).
+- **Añadido** `403` a `POST /scan/preview`, `GET /me/sessions`, `GET /me/sessions/active` y `POST /me/sessions/{id}/end`, que ya lo podían devolver por esta regla.
+
 ### v0.2 respecto a v0.1
 - **Nuevo** `POST /machine/heartbeat`, `GET /machine/sessions/current`, `POST /machine/sessions/current/end`.
 - **Nuevo** `GET /me`, `GET /me/sessions`, `GET /me/sessions/active`, `POST /me/sessions/{id}/end`.
@@ -122,6 +134,26 @@ info:
     retiran las rutas de v0.1 que nunca existieron en la API (/registro, /enroll, /credencial-provisional y /long-poll).
     v0.2 (BE-18): latido con `mode`, sesión actual y cierres del equipo; /me; administración; firma por petición
     del equipo.'
+servers:
+- url: http://localhost:8000
+  description: Desarrollo local
+- url: https://internet-cafe-tq03.onrender.com
+  description: Entorno dev (Render)
+- url: https://internet-cafe-backend-prod.onrender.com
+  description: Producción (Render)
+tags:
+- name: salud
+  description: Liveness y readiness del servicio.
+- name: auth
+  description: Registro, inicio de sesión, renovación, cierre de sesión y OTP de verificación/recuperación.
+- name: machine
+  description: Enrolamiento del equipo, retos QR, latido y cierre de sesión desde el PC.
+- name: scan
+  description: Vista previa y confirmación del código QR desde el móvil del estudiante.
+- name: me
+  description: Perfil, cambio de contraseña, historial y cierre de sesión del usuario autenticado.
+- name: admin
+  description: Gestión administrativa de salas, equipos, códigos de enrolamiento, accesos, exportación CSV y usuarios.
 paths:
   /healthz:
     get:
@@ -143,6 +175,12 @@ paths:
                   status:
                     type: string
                     example: ok
+              examples:
+                ok:
+                  summary: Servicio activo
+                  value:
+                    status: ok
+                    service: backend
   /readyz:
     get:
       tags:
@@ -163,6 +201,12 @@ paths:
                   status:
                     type: string
                     example: ready
+              examples:
+                ready:
+                  summary: Base de datos disponible
+                  value:
+                    status: ready
+                    database: connected
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/auth/register:
@@ -195,7 +239,7 @@ paths:
                   maxLength: 254
                   description: Correo institucional. Un dominio no permitido (`ALLOWED_EMAIL_DOMAINS`) devuelve
                     422.
-                  example: ana.perez@universidad.edu.co
+                  example: ana.perez@test.invalid
                 student_code:
                   type: string
                   minLength: 4
@@ -217,6 +261,15 @@ paths:
                   enum:
                   - true
                   description: Aceptación explícita del tratamiento de datos.
+            examples:
+              registro_estudiante:
+                summary: Solicitud de registro válida
+                value:
+                  email: ana.perez@test.invalid
+                  student_code: '2021123434'
+                  full_name: Ana Pérez
+                  password: ClaveEjemplo2026!
+                  privacy_consent: true
       responses:
         '202':
           description: Solicitud aceptada. Cuerpo vacío; no revela si la cuenta ya existía.
@@ -254,6 +307,12 @@ paths:
                   format: password
                   minLength: 1
                   maxLength: 128
+            examples:
+              login_estudiante:
+                summary: Credenciales de estudiante
+                value:
+                  email: ana.perez@test.invalid
+                  password: ClaveEjemplo2026!
       responses:
         '200':
           description: Sesión iniciada.
@@ -267,6 +326,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
+              examples:
+                sesion_iniciada:
+                  summary: Access token y datos mínimos de sesión
+                  value:
+                    access_token: eyJhbGciOiJFUzI1NiJ9…
+                    token_type: Bearer
+                    expires_in: 600
+                    user:
+                      id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                      full_name: Ana Pérez
+                      role: student
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -300,6 +370,7 @@ paths:
         description: Si viene, debe ser el origen permitido (`ALLOWED_ORIGIN`); si no, 403 `FORBIDDEN`.
         schema:
           type: string
+        example: https://internet-cafe-dev.vercel.app
       responses:
         '200':
           description: Access token renovado.
@@ -313,6 +384,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccessToken'
+              examples:
+                token_renovado:
+                  summary: Nuevo access token ES256
+                  value:
+                    access_token: eyJhbGciOiJFUzI1NiJ9…
+                    token_type: Bearer
+                    expires_in: 600
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -338,6 +416,7 @@ paths:
         description: Si viene, debe ser el origen permitido (`ALLOWED_ORIGIN`); si no, 403 `FORBIDDEN`.
         schema:
           type: string
+        example: https://internet-cafe-dev.vercel.app
       responses:
         '204':
           description: Sesión cerrada.
@@ -378,6 +457,12 @@ paths:
                   maxLength: 6
                   pattern: ^\d{6}$
                   example: '123456'
+            examples:
+              verificar_otp:
+                summary: Código OTP recibido por correo
+                value:
+                  email: ana.perez@test.invalid
+                  code: '123456'
       responses:
         '204':
           description: Correo verificado y cuenta activada.
@@ -414,6 +499,11 @@ paths:
                   type: string
                   format: email
                   maxLength: 254
+            examples:
+              reenviar_otp:
+                summary: Correo de la cuenta pendiente
+                value:
+                  email: ana.perez@test.invalid
       responses:
         '202':
           description: Solicitud aceptada. Cuerpo vacío; no revela el estado ni la existencia de la cuenta.
@@ -443,6 +533,11 @@ paths:
                   type: string
                   format: email
                   maxLength: 254
+            examples:
+              solicitar_recuperacion:
+                summary: Correo para recuperación
+                value:
+                  email: ana.perez@test.invalid
       responses:
         '202':
           description: Solicitud aceptada. Cuerpo vacío; no revela si el correo existe.
@@ -487,6 +582,13 @@ paths:
                   format: password
                   minLength: 10
                   maxLength: 128
+            examples:
+              restablecer_clave:
+                summary: OTP y nueva contraseña
+                value:
+                  email: ana.perez@test.invalid
+                  code: '123456'
+                  new_password: NuevaClaveEjemplo2026!
       responses:
         '204':
           description: Contraseña restablecida y sesiones web revocadas.
@@ -546,6 +648,19 @@ paths:
                   type: string
                   maxLength: 20
                   nullable: true
+            examples:
+              enrolamiento_ec_p256:
+                summary: Enrolamiento con clave EC P-256
+                value:
+                  enrollment_code: ENR-ejemplo-codigo-24h
+                  jwk:
+                    kty: EC
+                    crv: P-256
+                    x: f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU
+                    y: x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0
+                  proof: firma_r_s_64_bytes_base64url_sin_relleno_ejemplo
+                  hostname: LAB3-PC12
+                  app_version: 1.0.0
       responses:
         '201':
           description: Equipo enrolado.
@@ -576,6 +691,15 @@ paths:
                     type: string
                     description: Huella RFC 7638 del JWK (base64url de SHA-256).
                     example: NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs
+              examples:
+                enrolado:
+                  summary: Equipo activado con huella RFC 7638
+                  value:
+                    machine_id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                    code: LAB3-PC12
+                    lab: Sala 3 · Bloque B
+                    mode: passive
+                    keyid: NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -617,6 +741,14 @@ paths:
                     format: date-time
                   rotate_after_s:
                     type: integer
+              examples:
+                reto_qr:
+                  summary: Reto QR vigente por 60 s (rotación cada 45 s)
+                  value:
+                    challenge_id: 9f8e7d6c-5b4a-4321-8765-1234567890ab
+                    qr_url: https://internet-cafe-dev.vercel.app/s#qr-token-ejemplo
+                    expires_at: '2026-12-04T15:01:00Z'
+                    rotate_after_s: 45
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -639,6 +771,7 @@ paths:
           minimum: 1
           maximum: 25
           default: 25
+        example: 25
       responses:
         '200':
           description: Respuesta de long-poll (sesión aprobada o en espera).
@@ -672,6 +805,28 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/RecentAccess'
+              examples:
+                aprobado:
+                  summary: Sesión aprobada tras el escaneo del QR
+                  value:
+                    status: approved
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      status: active
+                      started_at: '2026-12-04T15:00:22Z'
+                    user:
+                      full_name: Ana Pérez
+                      student_code_masked: 2021****34
+                    recent_accesses:
+                    - machine_code: LAB2-PC04
+                      lab: Sala 2 · Bloque A
+                      started_at: '2026-12-03T14:00:00Z'
+                      ended_at: '2026-12-03T15:10:00Z'
+                      duration_s: 4200
+                en_espera:
+                  summary: Venció el timeout sin confirmación
+                  value:
+                    status: waiting
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -696,6 +851,11 @@ paths:
               properties:
                 token:
                   type: string
+            examples:
+              token_qr:
+                summary: Token leído del fragmento del QR
+                value:
+                  token: qr-token-ejemplo
       responses:
         '200':
           description: Vista previa obtenida correctamente.
@@ -725,6 +885,24 @@ paths:
                     properties:
                       machine_code:
                         type: string
+              examples:
+                sin_sesion_previa:
+                  summary: Estudiante sin sesión abierta en otro equipo
+                  value:
+                    machine:
+                      code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                    expires_at: '2026-12-04T15:01:00Z'
+                    active_session: null
+                con_sesion_previa:
+                  summary: Estudiante con sesión abierta en otro equipo (se cerrará al confirmar)
+                  value:
+                    machine:
+                      code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                    expires_at: '2026-12-04T15:01:00Z'
+                    active_session:
+                      machine_code: LAB1-PC03
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -733,6 +911,8 @@ paths:
           $ref: '#/components/responses/Gone'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/scan/claim:
@@ -755,6 +935,11 @@ paths:
               properties:
                 token:
                   type: string
+            examples:
+              confirmar_qr:
+                summary: Confirmación con el token del QR
+                value:
+                  token: qr-token-ejemplo
       responses:
         '201':
           description: Sesión creada exitosamente.
@@ -790,11 +975,35 @@ paths:
                             type: string
                           lab:
                             type: string
+              examples:
+                sesion_creada:
+                  summary: Nueva sesión iniciada
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      status: active
+                      started_at: '2026-12-04T15:00:22Z'
+                      machine:
+                        id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                        code: LAB3-PC12
+                        lab: Sala 3 · Bloque B
         '200':
           description: Reintento idempotente exitoso (devuelve la sesión existente).
           content:
             application/json:
               schema: *id003
+              examples:
+                reintento_idempotente:
+                  summary: Misma sesión devuelta al reintentar el mismo QR
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      status: active
+                      started_at: '2026-12-04T15:00:22Z'
+                      machine:
+                        id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                        code: LAB3-PC12
+                        lab: Sala 3 · Bloque B
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -826,6 +1035,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/HeartbeatRequest'
+            examples:
+              con_sesion:
+                summary: Latido reportando sesión abierta
+                value:
+                  session_id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+              sin_sesion:
+                summary: Latido sin sesión abierta
+                value: {}
       responses:
         '200':
           description: Latido registrado.
@@ -833,6 +1050,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HeartbeatResponse'
+              examples:
+                sesion_activa:
+                  summary: Sesión vigente en el servidor
+                  value:
+                    server_time: '2026-12-04T15:05:00Z'
+                    mode: passive
+                    session_status: active
+                    session_id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                sesion_cerrada_remotamente:
+                  summary: La sesión reportada ya cerró en el servidor
+                  value:
+                    server_time: '2026-12-04T15:06:00Z'
+                    mode: passive
+                    session_status: ended
+                    session_id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                    end_reason: user_logout_web
+                sin_sesion:
+                  summary: El equipo no tiene sesión activa
+                  value:
+                    server_time: '2026-12-04T15:07:00Z'
+                    mode: kiosk
+                    session_status: none
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -854,6 +1093,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CurrentSession'
+              examples:
+                sesion_actual:
+                  summary: Sesión activa con últimos accesos
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      status: active
+                      started_at: '2026-12-04T15:00:22Z'
+                    user:
+                      full_name: Ana Pérez
+                      student_code_masked: 2021****34
+                    recent_accesses:
+                    - machine_code: LAB2-PC04
+                      lab: Sala 2 · Bloque A
+                      started_at: '2026-12-03T14:00:00Z'
+                      ended_at: '2026-12-03T15:10:00Z'
+                      duration_s: 4200
         '204':
           description: El equipo no tiene sesión abierta.
         '401':
@@ -874,6 +1130,15 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EndSessionRequest'
+            examples:
+              cierre_usuario:
+                summary: Cierre voluntario del estudiante en el PC
+                value:
+                  reason: user_logout_pc
+              apagado_equipo:
+                summary: Apagado ordenado del equipo
+                value:
+                  reason: machine_shutdown
       responses:
         '200':
           description: Sesión cerrada.
@@ -881,6 +1146,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndedSession'
+              examples:
+                sesion_cerrada:
+                  summary: Sesión cerrada desde el PC
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      status: closed
+                      ended_at: '2026-12-04T15:45:00Z'
+                      end_reason: user_logout_pc
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -904,6 +1178,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Profile'
+              examples:
+                perfil_estudiante:
+                  summary: Perfil de estudiante activo
+                  value:
+                    id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                    full_name: Ana Pérez
+                    email: ana.perez@test.invalid
+                    student_code_masked: 2021****34
+                    role: student
+                    status: active
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -947,6 +1231,12 @@ paths:
                   format: password
                   minLength: 10
                   maxLength: 128
+            examples:
+              cambio_clave:
+                summary: Cambio de contraseña del usuario
+                value:
+                  current_password: ClaveActualEjemplo2026!
+                  new_password: NuevaClaveEjemplo2026!
       responses:
         '204':
           description: Contraseña cambiada. Sin cuerpo.
@@ -988,8 +1278,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MySessionsPage'
+              examples:
+                historial_paginado:
+                  summary: Página con sesión activa y sesión cerrada
+                  value:
+                    items:
+                    - id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      machine_code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                      started_at: '2026-12-04T15:00:22Z'
+                      ended_at: null
+                      end_reason: null
+                      duration_s: null
+                    - id: 1a2b3c4d-5e6f-4789-abcd-ef0123456789
+                      machine_code: LAB2-PC04
+                      lab: Sala 2 · Bloque A
+                      started_at: '2026-12-03T14:00:00Z'
+                      ended_at: '2026-12-03T15:10:00Z'
+                      end_reason: user_logout_pc
+                      duration_s: 4200
+                    total: 2
+                    limit: 20
+                    offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
   /api/v1/me/sessions/active:
@@ -1012,8 +1326,26 @@ paths:
                   session:
                     $ref: '#/components/schemas/MySession'
                     nullable: true
+              examples:
+                sesion_activa:
+                  summary: Usuario con sesión abierta
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      machine_code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                      started_at: '2026-12-04T15:00:22Z'
+                      ended_at: null
+                      end_reason: null
+                      duration_s: null
+                sin_sesion_activa:
+                  summary: Usuario sin sesión abierta
+                  value:
+                    session: null
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/me/sessions/{id}/end:
     post:
       tags:
@@ -1027,6 +1359,7 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
       responses:
         '200':
           description: Sesión (cerrada).
@@ -1039,8 +1372,22 @@ paths:
                 properties:
                   session:
                     $ref: '#/components/schemas/MySession'
+              examples:
+                cerrada_desde_web:
+                  summary: Sesión cerrada por el usuario desde la web
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      machine_code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                      started_at: '2026-12-04T15:00:22Z'
+                      ended_at: '2026-12-04T15:30:00Z'
+                      end_reason: user_logout_web
+                      duration_s: 1778
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -1061,6 +1408,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LabsPage'
+              examples:
+                pagina_salas:
+                  summary: Listado paginado de salas
+                  value:
+                    items:
+                    - id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                      name: Sala 3 · Bloque B
+                      building: Bloque B
+                    total: 1
+                    limit: 20
+                    offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1076,6 +1434,12 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LabCreate'
+            examples:
+              crear_sala:
+                summary: Nueva sala de cómputo
+                value:
+                  name: Sala 3 · Bloque B
+                  building: Bloque B
       responses:
         '201':
           description: Sala creada.
@@ -1083,6 +1447,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Lab'
+              examples:
+                sala_creada:
+                  summary: Sala creada correctamente
+                  value:
+                    id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                    name: Sala 3 · Bloque B
+                    building: Bloque B
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1102,12 +1473,19 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 8f14e45f-eaab-4c3b-9c2d-112233445566
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/LabPatch'
+            examples:
+              renombrar_sala:
+                summary: Actualización de nombre y edificio
+                value:
+                  name: Sala 3 · Edificio Ingeniería
+                  building: Edificio Ingeniería
       responses:
         '200':
           description: Sala actualizada.
@@ -1115,6 +1493,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Lab'
+              examples:
+                sala_actualizada:
+                  summary: Sala modificada
+                  value:
+                    id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                    name: Sala 3 · Edificio Ingeniería
+                    building: Edificio Ingeniería
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1137,6 +1522,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MachineCreate'
+            examples:
+              crear_equipo:
+                summary: Nuevo equipo en modo pasivo
+                value:
+                  code: LAB3-PC12
+                  lab_id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                  mode: passive
       responses:
         '201':
           description: Equipo creado en estado pending_enrollment.
@@ -1144,6 +1536,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Machine'
+              examples:
+                equipo_pendiente:
+                  summary: Equipo pendiente de enrolar
+                  value:
+                    id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                    code: LAB3-PC12
+                    hostname: null
+                    lab_id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                    lab: Sala 3 · Bloque B
+                    status: pending_enrollment
+                    mode: passive
+                    app_version: null
+                    enrolled_at: null
+                    last_seen_at: null
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1163,10 +1569,12 @@ paths:
       - in: query
         name: lab_id
         schema: *id001
+        example: 8f14e45f-eaab-4c3b-9c2d-112233445566
       - in: query
         name: status
         schema:
           $ref: '#/components/schemas/MachineStatus'
+        example: active
       - *id006
       - *id007
       responses:
@@ -1176,6 +1584,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MachinesPage'
+              examples:
+                pagina_equipos:
+                  summary: Listado de equipos
+                  value:
+                    items:
+                    - id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                      code: LAB3-PC12
+                      hostname: LAB3-PC12
+                      lab_id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                      lab: Sala 3 · Bloque B
+                      status: active
+                      mode: passive
+                      app_version: 1.0.0
+                      enrolled_at: '2026-12-01T10:00:00Z'
+                      last_seen_at: '2026-12-04T15:05:00Z'
+                    total: 1
+                    limit: 20
+                    offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1196,12 +1622,22 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/MachinePatch'
+            examples:
+              cambiar_modo:
+                summary: Cambiar equipo a modo kiosco
+                value:
+                  mode: kiosk
+              deshabilitar_equipo:
+                summary: Deshabilitar equipo por mantenimiento
+                value:
+                  status: disabled
       responses:
         '200':
           description: Equipo actualizado.
@@ -1209,6 +1645,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Machine'
+              examples:
+                equipo_actualizado:
+                  summary: Equipo en modo kiosco
+                  value:
+                    id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                    code: LAB3-PC12
+                    hostname: LAB3-PC12
+                    lab_id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                    lab: Sala 3 · Bloque B
+                    status: active
+                    mode: kiosk
+                    app_version: 1.0.0
+                    enrolled_at: '2026-12-01T10:00:00Z'
+                    last_seen_at: '2026-12-04T15:05:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1233,6 +1683,7 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
       responses:
         '201':
           description: Código generado.
@@ -1246,6 +1697,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnrollmentCode'
+              examples:
+                codigo_generado:
+                  summary: Código único válido por 24 horas
+                  value:
+                    machine_id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                    code: ENR-ejemplo-codigo-24h
+                    expires_at: '2026-12-05T15:00:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1270,6 +1728,7 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
       responses:
         '200':
           description: Equipo sin credenciales.
@@ -1277,6 +1736,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Machine'
+              examples:
+                clave_revocada:
+                  summary: Equipo vuelto a pending_enrollment
+                  value:
+                    id: 2a1d9b80-5c4e-4d1a-8b2f-1c3d4e5f6a7b
+                    code: LAB3-PC12
+                    hostname: LAB3-PC12
+                    lab_id: 8f14e45f-eaab-4c3b-9c2d-112233445566
+                    lab: Sala 3 · Bloque B
+                    status: pending_enrollment
+                    mode: passive
+                    app_version: 1.0.0
+                    enrolled_at: null
+                    last_seen_at: '2026-12-04T15:05:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1297,6 +1770,7 @@ paths:
         schema:
           type: string
           maxLength: 40
+        example: LAB3-PC12
       - in: query
         name: lab_id
         schema: *id001
@@ -1307,20 +1781,24 @@ paths:
           enum:
           - active
           - ended
+        example: active
       - in: query
         name: started_from
         schema: *id002
         description: Inclusivo. Sin zona horaria se interpreta como UTC.
+        example: '2026-12-04T00:00:00Z'
       - in: query
         name: started_to
         schema: *id002
         description: Exclusivo. Sin zona horaria se interpreta como UTC.
+        example: '2026-12-05T00:00:00Z'
       - in: query
         name: student
         description: Correo o código exacto del estudiante (búsqueda por blind index).
         schema:
           type: string
           maxLength: 80
+        example: ana.perez@test.invalid
       - *id006
       - *id007
       responses:
@@ -1330,6 +1808,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminSessionsPage'
+              examples:
+                pagina_accesos:
+                  summary: Accesos filtrados
+                  value:
+                    items:
+                    - id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      user:
+                        id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                        full_name: Ana Pérez
+                        student_code_masked: 2021****34
+                      machine_code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                      started_at: '2026-12-04T15:00:22Z'
+                      last_heartbeat_at: '2026-12-04T15:05:00Z'
+                      ended_at: null
+                      end_reason: null
+                      duration_s: null
+                    total: 1
+                    limit: 20
+                    offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1349,6 +1847,7 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
       responses:
         '200':
           description: Sesión (cerrada).
@@ -1361,6 +1860,23 @@ paths:
                 properties:
                   session:
                     $ref: '#/components/schemas/AdminSession'
+              examples:
+                sesion_forzada:
+                  summary: Sesión cerrada por el administrador
+                  value:
+                    session:
+                      id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f
+                      user:
+                        id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                        full_name: Ana Pérez
+                        student_code_masked: 2021****34
+                      machine_code: LAB3-PC12
+                      lab: Sala 3 · Bloque B
+                      started_at: '2026-12-04T15:00:22Z'
+                      last_heartbeat_at: '2026-12-04T15:05:00Z'
+                      ended_at: '2026-12-04T15:08:00Z'
+                      end_reason: admin_forced
+                      duration_s: 458
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1382,6 +1898,7 @@ paths:
         schema:
           type: string
           maxLength: 40
+        example: LAB3-PC12
       - in: query
         name: lab_id
         schema: *id001
@@ -1392,14 +1909,17 @@ paths:
           enum:
           - active
           - ended
+        example: ended
       - in: query
         name: started_from
         schema: *id002
         description: Inclusivo. Sin zona horaria se interpreta como UTC.
+        example: '2026-12-04T00:00:00Z'
       - in: query
         name: started_to
         schema: *id002
         description: Exclusivo. Sin zona horaria se interpreta como UTC.
+        example: '2026-12-05T00:00:00Z'
       - in: query
         name: student
         description: Correo o código exacto del estudiante (búsqueda por blind index).
@@ -1413,6 +1933,12 @@ paths:
             text/csv:
               schema:
                 type: string
+              examples:
+                csv_accesos:
+                  summary: Archivo CSV de accesos (UTF-8 con BOM)
+                  value: |
+                    Estudiante,Código,Equipo,Sala,Inicio,Fin,Duración (min),Motivo de cierre
+                    Ana Pérez,2021****34,LAB3-PC12,Sala 3 · Bloque B,2026-12-04 09:00:00,2026-12-04 09:45:00,45,user_logout_pc
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1438,6 +1964,7 @@ paths:
           maxLength: 254
         required: false
         description: Correo electrónico exacto.
+        example: ana.perez@test.invalid
       - in: query
         name: student_code
         schema:
@@ -1467,6 +1994,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUsersPage'
+              examples:
+                pagina_usuarios:
+                  summary: Listado paginado de usuarios
+                  value:
+                    items:
+                    - id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                      email: ana.perez@test.invalid
+                      full_name: Ana Pérez
+                      student_code_masked: 2021****34
+                      role: student
+                      status: active
+                      created_at: '2026-11-15T12:00:00Z'
+                    total: 1
+                    limit: 20
+                    offset: 0
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1491,12 +2033,22 @@ paths:
         name: id
         required: true
         schema: *id001
+        example: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UserPatch'
+            examples:
+              bloquear_usuario:
+                summary: Bloquear cuenta de estudiante
+                value:
+                  status: blocked
+              promover_admin:
+                summary: Asignar rol de administrador
+                value:
+                  role: admin
       responses:
         '200':
           description: Usuario actualizado.
@@ -1504,6 +2056,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminUser'
+              examples:
+                usuario_actualizado:
+                  summary: Usuario bloqueado
+                  value:
+                    id: 7b2c1a90-4f3d-4c8a-9b1e-0a2b3c4d5e6f
+                    email: ana.perez@test.invalid
+                    full_name: Ana Pérez
+                    student_code_masked: 2021****34
+                    role: student
+                    status: blocked
+                    created_at: '2026-11-15T12:00:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2191,48 +2754,140 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            otp_invalido:
+              summary: Código OTP inválido
+              value:
+                type: https://errors.internet-cafe.example/otp-invalid
+                title: Código inválido
+                status: 400
+                code: OTP_INVALID
+                detail: El código de verificación no es válido.
+                instance: /api/v1/auth/verify-email
     Unauthorized:
       description: 'No autorizado: token ausente o vencido, o firma/credencial del equipo inválida.'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            credenciales_invalidas:
+              summary: Credenciales de acceso inválidas
+              value:
+                type: https://errors.internet-cafe.example/auth-invalid-credentials
+                title: Credenciales incorrectas
+                status: 401
+                code: AUTH_INVALID_CREDENTIALS
+                detail: El correo o la contraseña no son correctos.
+                instance: /api/v1/auth/login
+            firma_equipo_invalida:
+              summary: Firma RFC 9421 del equipo ausente o inválida
+              value:
+                type: https://errors.internet-cafe.example/machine-signature-invalid
+                title: Firma del equipo inválida
+                status: 401
+                code: MACHINE_SIGNATURE_INVALID
+                detail: La firma de la petición falta, no es válida o está repetida.
+                instance: /api/v1/machine/heartbeat
     Forbidden:
       description: 'Acceso prohibido: sin permisos, o equipo deshabilitado.'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            sin_permisos:
+              summary: Rol insuficiente o acceso denegado
+              value:
+                type: https://errors.internet-cafe.example/forbidden
+                title: Acceso denegado
+                status: 403
+                code: FORBIDDEN
+                detail: No tienes permisos para este recurso.
+                instance: /api/v1/admin/labs
     NotFound:
       description: Recurso no encontrado.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            no_encontrado:
+              summary: Recurso inexistente
+              value:
+                type: https://errors.internet-cafe.example/challenge-not-found
+                title: Código QR inválido
+                status: 404
+                code: CHALLENGE_NOT_FOUND
+                detail: Escanea el código QR del equipo.
+                instance: /api/v1/scan/preview
     Conflict:
       description: Conflicto con el estado actual del recurso.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            equipo_ocupado:
+              summary: Equipo con sesión activa
+              value:
+                type: https://errors.internet-cafe.example/machine-busy
+                title: Equipo ocupado
+                status: 409
+                code: MACHINE_BUSY
+                detail: El equipo ya tiene una sesión activa. Ciérrala y reintenta.
+                instance: /api/v1/scan/claim
     Gone:
       description: Reto QR o código OTP expirado.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            reto_expirado:
+              summary: Reto QR vencido
+              value:
+                type: https://errors.internet-cafe.example/challenge-expired
+                title: El código QR expiró
+                status: 410
+                code: CHALLENGE_EXPIRED
+                detail: Escanea el código nuevo del equipo.
+                instance: /api/v1/scan/claim
     ValidationError:
       description: 422 `VALIDATION_ERROR` con `errors[]` (`field` y `message`). Nunca devuelve el valor enviado.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            error_validacion:
+              summary: Campo inválido sin devolver el valor enviado
+              value:
+                type: https://errors.internet-cafe.example/validation-error
+                title: Datos inválidos
+                status: 422
+                code: VALIDATION_ERROR
+                detail: Corrige los campos indicados.
+                instance: /api/v1/auth/register
+                errors:
+                - field: body.password
+                  message: String should have at least 10 characters
     Locked:
       description: '423 `AUTH_ACCOUNT_LOCKED`: cuenta bloqueada 15 min tras 5 intentos fallidos (SEC-09).'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            cuenta_bloqueada:
+              summary: Bloqueo temporal por intentos fallidos
+              value:
+                type: https://errors.internet-cafe.example/auth-account-locked
+                title: Cuenta bloqueada temporalmente
+                status: 423
+                code: AUTH_ACCOUNT_LOCKED
+                detail: Demasiados intentos fallidos. Espera 15 minutos.
+                instance: /api/v1/auth/login
     TooManyRequests:
       description: '429 `RATE_LIMITED`: demasiadas peticiones por cuenta o por IP (SEC-09). Incluye `Retry-After`.'
       headers:
@@ -2244,12 +2899,30 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            limite_superado:
+              summary: Límite de peticiones superado
+              value:
+                type: https://errors.internet-cafe.example/rate-limited
+                title: Demasiadas peticiones
+                status: 429
+                code: RATE_LIMITED
+                detail: Espera el tiempo indicado en Retry-After e inténtalo de nuevo.
+                instance: /api/v1/auth/login
     ServiceUnavailable:
       description: '503 `INTERNAL_ERROR`: la base de datos no responde.'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
-
+          examples:
+            base_no_disponible:
+              summary: Base de datos no disponible
+              value:
+                type: https://errors.internet-cafe.example/internal-error
+                title: Servicio no disponible
+                status: 503
+                code: INTERNAL_ERROR
+                detail: La base de datos no está disponible.
+                instance: /readyz
 ```
-

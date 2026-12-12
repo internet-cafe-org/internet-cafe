@@ -65,6 +65,11 @@ services:
       - key: RATE_LIMIT_ENABLED
         value: "true"
 
+      # Hosts aceptados en la cabecera Host (BE-21). Obligatoria en prod: la API no
+      # arranca sin ella. Ajustar si Render asigna otro subdominio al servicio.
+      - key: ALLOWED_HOSTS
+        value: internet-cafe-backend-prod.onrender.com
+
       # MVP sin correo (backlog §4): las cuentas quedan activas al registrarse
       - key: REQUIRE_EMAIL_VERIFICATION
         value: "false"
@@ -109,6 +114,12 @@ services:
         sync: false
 
       - key: BLIND_INDEX_KEY
+        sync: false
+
+      # HMAC de los códigos OTP (verificación de correo y recuperación de contraseña).
+      # Obligatoria en prod: la API no arranca sin ella. Distinta de dev; generarla con
+      # python -c "import secrets; print(secrets.token_hex(32))"
+      - key: OTP_HMAC_KEY
         sync: false
 
     healthCheckPath: /healthz
