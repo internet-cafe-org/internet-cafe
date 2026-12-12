@@ -49,6 +49,10 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Añadidos** `servers`, `tags` y ejemplos (peticiones, respuestas exitosas y errores RFC 9457) en la especificación OpenAPI.
 - **Nuevas** rutas de documentación desde el contrato (`openapi.yaml`): `GET /contrato/openapi.json`, `GET /contrato/openapi.yaml`, `GET /docs` (Swagger UI) y `GET /redoc` (ReDoc), además de la documentación estática en `docs/api/index.html`.
 
+### Códigos OTP sin enumeración (Sprint 5)
+- **Cambia** `POST /auth/verify-email` y `POST /auth/password/reset`: `OTP_ALREADY_USED` (409) y `OTP_EXPIRED` solo se responden si el código enviado es el correcto; con cualquier otro código responden `OTP_INVALID` (400), igual que un correo inexistente. Así no se revela qué cuentas existen o ya están verificadas. El esquema no cambia.
+- **Corrige** el `code` de 6 dígitos: la API ya solo acepta dígitos ASCII `0-9`, como dice el patrón del contrato (`\d` en JSON Schema es ASCII); antes aceptaba dígitos de otros alfabetos.
+
 ### Cuentas no activas (Sprint 5)
 - **Cambia** la autorización con access token: cada petición lee `status` y `role` de la base. Una cuenta bloqueada o sin verificar responde **403 `FORBIDDEN`** aunque su token siga vigente, y quitarle el rol de admin corta `/admin/*` de inmediato (RN-09, RN-12, RF-ADM-08).
 - **Añadido** `403` a `POST /scan/preview`, `GET /me/sessions`, `GET /me/sessions/active` y `POST /me/sessions/{id}/end`, que ya lo podían devolver por esta regla.

@@ -188,13 +188,13 @@ class CorreoEntrada(BaseModel):
 class VerificarCorreoEntrada(CorreoEntrada):
     """Cuerpo de ``POST /auth/verify-email`` (RF-AUT-02)."""
 
-    code: str = Field(min_length=otp.OTP_DIGITOS, max_length=otp.OTP_DIGITOS, pattern=r"^\d{6}$")
+    code: str = Field(min_length=otp.OTP_DIGITOS, max_length=otp.OTP_DIGITOS, pattern=r"^[0-9]{6}$")
 
 
 class RestablecerContrasenaEntrada(CorreoEntrada):
     """Cuerpo de ``POST /auth/password/reset`` (RF-AUT-09)."""
 
-    code: str = Field(min_length=otp.OTP_DIGITOS, max_length=otp.OTP_DIGITOS, pattern=r"^\d{6}$")
+    code: str = Field(min_length=otp.OTP_DIGITOS, max_length=otp.OTP_DIGITOS, pattern=r"^[0-9]{6}$")
     new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 

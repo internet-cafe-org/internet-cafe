@@ -216,14 +216,6 @@ async def test_codigo_de_recuperacion_no_verifica_el_correo(
     assert reset.status_code == 204
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defecto: otp.consumir_otp revisa si el último código está usado, agotado o vencido "
-        "antes de comparar el código enviado; con cualquier código, una cuenta ya verificada "
-        "responde 409 y un correo inexistente 400, lo que revela qué cuentas existen (T-09)"
-    ),
-)
 async def test_verificar_cuenta_ya_verificada_no_revela_que_existe(
     cliente: AsyncClient, codigos: list[str]
 ) -> None:
@@ -294,10 +286,6 @@ async def test_contrasena_fuera_de_politica_no_gasta_el_codigo(
 
 # El contrato pide 6 dígitos 0-9, pero el patrón ``^\d{6}$`` de Pydantic acepta cualquier
 # dígito Unicode: la petición pasa la validación y gasta uno de los 5 intentos del dueño.
-_DIGITOS_NO_ASCII = pytest.mark.xfail(
-    strict=True,
-    reason="Defecto: VerificarCorreoEntrada acepta dígitos no ASCII; debe exigir [0-9]{6}",
-)
 # 135791 escrito con dígitos arábigos orientales (U+0660...) y de ancho completo (U+FF10...)
 _ARABIGOS = "".join(chr(0x0660 + d) for d in (1, 3, 5, 7, 9, 1))
 _ANCHO_COMPLETO = "".join(chr(0xFF10 + d) for d in (1, 3, 5, 7, 9, 1))
@@ -310,8 +298,8 @@ _ANCHO_COMPLETO = "".join(chr(0xFF10 + d) for d in (1, 3, 5, 7, 9, 1))
         "12345",
         "1234567",
         " 13579",
-        pytest.param(_ARABIGOS, marks=_DIGITOS_NO_ASCII, id="arabigos"),
-        pytest.param(_ANCHO_COMPLETO, marks=_DIGITOS_NO_ASCII, id="ancho-completo"),
+        pytest.param(_ARABIGOS, id="arabigos"),
+        pytest.param(_ANCHO_COMPLETO, id="ancho-completo"),
     ],
 )
 async def test_codigo_mal_formado_se_rechaza_sin_contar_intento(
