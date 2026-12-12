@@ -73,9 +73,13 @@ El script crea:
    - `DATABASE_URL`: URL de Neon prod con `svc_app`.
    - `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DATA_ENC_KEYS` y `BLIND_INDEX_KEY`: las llaves del paso 2.
    - `ALLOWED_EMAIL_DOMAINS`: dominios institucionales (PEND-06), separados por coma.
+   - `OTP_HMAC_KEY`: llave nueva de 64 caracteres hex, distinta de dev
+     (`python -c "import secrets; print(secrets.token_hex(32))"`).
    - `SECRET_KEY` la genera Render (`generateValue`).
 3. Comprobar que el subdominio asignado sea `internet-cafe-backend-prod.onrender.com`. Si es otro,
-   actualizar `PUBLIC_API_BASE_URL` en `render.prod.yaml` y el destino de `frontend/vercel.prod.json`.
+   actualizar `PUBLIC_API_BASE_URL` y `ALLOWED_HOSTS` en `render.prod.yaml` y el destino de `frontend/vercel.prod.json`.
+   Con `APP_ENV=prod` la API **no arranca** si falta `DATA_ENC_KEYS` (o no es un anillo válido),
+   `OTP_HMAC_KEY` o `ALLOWED_HOSTS`; el log dice cuál falta.
 4. Crear el deploy hook (Settings → Deploy Hook). Va en el secret `RENDER_DEPLOY_HOOK` del
    environment `prod` de GitHub, nunca en el repositorio.
 
