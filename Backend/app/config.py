@@ -94,6 +94,15 @@ class Settings(BaseSettings):
     rate_limit_por_ip: int = 10
     rate_limit_saltos_web: int = 2
     rate_limit_saltos_equipo: int = 1
+    # Cabecera con la IP del cliente que pone el borde (p. ej. ``true-client-ip`` o
+    # ``cf-connecting-ip`` de Cloudflare delante de Render). Si se define y llega,
+    # tiene prioridad sobre X-Forwarded-For. Vacía: se usan los saltos de arriba.
+    rate_limit_cabecera_ip_web: str = ""
+    rate_limit_cabecera_ip_equipo: str = ""
+    # Diagnóstico temporal: registra la forma de X-Forwarded-For y de las cabeceras
+    # de IP (cuántas entradas y huellas HMAC con llave aleatoria por proceso, nunca
+    # IPs) para elegir la configuración de arriba. Apagado por defecto.
+    rate_limit_diagnostico: bool = False
 
     # Endurecimiento de la API (BE-21, SRS §12.9).
     # Hosts que la API acepta en la cabecera Host, separados por comas
