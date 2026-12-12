@@ -107,11 +107,11 @@ Conclusión: por la web nunca bloqueó, y desde el 04/12 tampoco bloquea directo
 
 Impacto: el bloqueo por cuenta (RF-AUT-06) sigue funcionando, pero se pueden probar contraseñas contra muchas cuentas y pedir correos de recuperación sin límite. También deja sin freno la enumeración por bloqueo de la sección 4. Severidad propuesta: alta.
 
-Lo corrige Backend, revisando la variable y los logs en el panel de Render. Issue: <!-- ISSUE -->pendiente de crear.
+Lo corrige Backend en el PR [#380](https://github.com/internet-cafe-org/internet-cafe/pull/380). El 11/12 se repitió la prueba contra dev: 13 logins seguidos dan 401 sin 429 directo a Render (sin `X-Forwarded-For`, y con uno fijo de 1 y de 2 entradas) y por Vercel, mientras que la misma cuenta sí da 429 desde el intento 11. `RATE_LIMIT_ENABLED` está activo; la causa es la segunda: Render agrega sus propios saltos y la posición que usa `ip_del_cliente` cambia en cada petición. El PR permite tomar la IP de una cabecera del borde y agrega un diagnóstico sin IPs para elegirla en dev. El defecto se cierra cuando esta prueba vuelva a dar 429.
 
 ### MITM con el `.msi`
 
-<!-- MITM -->Pendiente.
+<!-- MITM -->Pendiente: la corre Desktop con el `.msi` de prod (OPS-14).
 
 ### Revisión de logs
 
