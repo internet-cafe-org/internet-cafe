@@ -13,6 +13,10 @@ environment `dev` de GitHub.
 Los tres comparten el grupo de concurrencia `dev-db`: nunca corren dos a la vez sobre la base,
 y el que está corriendo no se cancela.
 
+Además, `admin-cli` (QA-18) corre `create-admin` o `block-user` en dev. Para `create-admin`
+necesita el secret `DEV_DATA_ENC_KEYS` (el mismo `DATA_ENC_KEYS` de la API de dev). El uso en
+prod está en [produccion.md](produccion.md).
+
 ## Secretos y variables del environment `dev`
 
 Los carga el líder de Seguridad y Testing en *Settings → Environments → dev*. No van en el
