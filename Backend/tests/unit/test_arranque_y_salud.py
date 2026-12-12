@@ -116,3 +116,48 @@ def test_el_logger_json_incluye_los_datos_del_evento() -> None:
     assert salida["evento"] == "auth.login"
     assert salida["resultado"] == "ok"
     assert salida["level"] == "INFO"
+
+
+@pytest.fixture
+def prod_completo(llaves_validas, monkeypatch):
+    """Configuración de prod con todas las variables obligatorias."""
+    monkeypatch.setattr(settings, "app_env", "prod")
+    monkeypatch.setattr(settings, "data_enc_keys", '{"1": "' + "ab" * 32 + '"}')
+    monkeypatch.setattr(settings, "otp_hmac_key", "cd" * 32)
+    monkeypatch.setattr(settings, "allowed_hosts", "api.example.org")
+
+
+def test_prod_completo_arranca(prod_completo) -> None:
+    """En prod, con todas las variables, la verificación no falla."""
+    verificar_llaves()
+
+
+@pytest.mark.parametrize(
+    ("variable", "vacio"),
+    [("data_enc_keys", None), ("otp_hmac_key", None), ("allowed_hosts", "  ")],
+)
+def test_prod_exige_variables(prod_completo, monkeypatch, variable, vacio) -> None:
+    """En prod, sin DATA_ENC_KEYS, OTP_HMAC_KEY o ALLOWED_HOSTS la API no arranca."""
+    monkeypatch.setattr(settings, variable, vacio)
+
+    with pytest.raises(LlavesInvalidas, match=variable.upper()):
+        verificar_llaves()
+
+
+def test_prod_rechaza_anillo_invalido(prod_completo, monkeypatch) -> None:
+    """Un DATA_ENC_KEYS mal formado se detecta sin mostrar su contenido."""
+    monkeypatch.setattr(settings, "data_enc_keys", '{"1": "corta-secreta"}')
+
+    with pytest.raises(LlavesInvalidas, match="DATA_ENC_KEYS") as error:
+        verificar_llaves()
+    assert "corta-secreta" not in str(error.value)
+
+
+@pytest.mark.parametrize("entorno", ["dev", "test"])
+def test_fuera_de_prod_no_exige_las_de_prod(llaves_validas, monkeypatch, entorno) -> None:
+    """En dev y test siguen siendo opcionales."""
+    monkeypatch.setattr(settings, "app_env", entorno)
+    monkeypatch.setattr(settings, "data_enc_keys", None)
+    monkeypatch.setattr(settings, "otp_hmac_key", None)
+    monkeypatch.setattr(settings, "allowed_hosts", "")
+    verificar_llaves()
