@@ -53,6 +53,9 @@ Contrato técnico y de datos de la API REST del sistema Internet Café, acordado
 - **Cambia** la autorización con access token: cada petición lee `status` y `role` de la base. Una cuenta bloqueada o sin verificar responde **403 `FORBIDDEN`** aunque su token siga vigente, y quitarle el rol de admin corta `/admin/*` de inmediato (RN-09, RN-12, RF-ADM-08).
 - **Añadido** `403` a `POST /scan/preview`, `GET /me/sessions`, `GET /me/sessions/active` y `POST /me/sessions/{id}/end`, que ya lo podían devolver por esta regla.
 
+### Corrección de nulos (Sprint 5)
+- **Corrige** `nullable` junto a `$ref`, que OpenAPI 3.0 ignora: `session` de `GET /me/sessions/active` y `end_reason` de `MySession` y `AdminSession` pasan a esquemas en línea con `nullable: true` (los mismos campos que `MySession` y los valores de `SessionEndReason` más `null`, como pide OpenAPI 3.0.3; una prueba unitaria lo comprueba). La API no cambia; ahora la especificación acepta el `null` que ya devolvía.
+
 ### v0.2 respecto a v0.1
 - **Nuevo** `POST /machine/heartbeat`, `GET /machine/sessions/current`, `POST /machine/sessions/current/end`.
 - **Nuevo** `GET /me`, `GET /me/sessions`, `GET /me/sessions/active`, `POST /me/sessions/{id}/end`.
@@ -1320,8 +1323,44 @@ paths:
                 - session
                 properties:
                   session:
-                    $ref: '#/components/schemas/MySession'
+                    description: Misma forma que MySession; null si no hay sesión abierta.
+                    type: object
                     nullable: true
+                    required:
+                    - id
+                    - machine_code
+                    - lab
+                    - started_at
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      machine_code:
+                        type: string
+                      lab:
+                        type: string
+                      started_at:
+                        type: string
+                        format: date-time
+                      ended_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      end_reason:
+                        type: string
+                        enum:
+                        - user_logout_pc
+                        - user_logout_web
+                        - superseded
+                        - heartbeat_timeout
+                        - admin_forced
+                        - machine_shutdown
+                        - null
+                        nullable: true
+                        description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
+                      duration_s:
+                        type: integer
+                        nullable: true
               examples:
                 sesion_activa:
                   summary: Usuario con sesión abierta
@@ -2329,8 +2368,17 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          type: string
+          enum:
+          - user_logout_pc
+          - user_logout_web
+          - superseded
+          - heartbeat_timeout
+          - admin_forced
+          - machine_shutdown
+          - null
           nullable: true
+          description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
         duration_s:
           type: integer
           nullable: true
@@ -2542,8 +2590,17 @@ components:
           format: date-time
           nullable: true
         end_reason:
-          $ref: '#/components/schemas/SessionEndReason'
+          type: string
+          enum:
+          - user_logout_pc
+          - user_logout_web
+          - superseded
+          - heartbeat_timeout
+          - admin_forced
+          - machine_shutdown
+          - null
           nullable: true
+          description: Valores de SessionEndReason; null mientras la sesión sigue abierta.
         duration_s:
           type: integer
           nullable: true
