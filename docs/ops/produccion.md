@@ -137,7 +137,7 @@ En **Settings → Environments → New environment** `prod`:
 | `PROD_ESPERA_DEPLOY_S` | variable (opcional) | Segundos de espera antes del humo; por defecto 420 | `deploy-prod` |
 
 
-### Semilla del piloto (QA-02b)
+### Semilla del piloto y workflows manuales (QA-02b, QA-18)
 
 `python -m tools.seed_piloto` carga el administrador, las salas y los equipos reales del piloto
 (PEND-07) y puede generar códigos de enrolamiento. Corre con `APP_ENV=dev` (ensayo) o `prod`.
@@ -160,17 +160,59 @@ administrador), pero hay que tenerlo en cuenta: **repetir la semilla restablece 
 admin con `SEED_ADMIN_PASSWORD`**. Si el administrador cambió su contraseña desde la aplicación,
 actualiza primero el secret o la perderá en la siguiente corrida.
 
-| Nombre | Tipo | Valor |
+| Workflow | Entorno | Qué hace |
 |---|---|---|
-| `DATABASE_URL` | secret | Neon prod con `svc_migrator` |
-| `BLIND_INDEX_KEY` | secret | La misma de la API de prod |
-| `DATA_ENC_KEYS` | secret | El mismo anillo de la API de prod |
-| `SEED_ADMIN_EMAIL` | variable | Correo institucional del administrador inicial |
-| `SEED_ADMIN_PASSWORD` | secret | Contraseña inicial (10 a 128 caracteres) |
+| `prod-seed` | prod | Semilla del piloto: administrador, salas, equipos y, si se piden, códigos de enrolamiento |
+| `prod-reset` | prod | Pide escribir `BORRAR-PROD`; respaldo cifrado (`pg_dump`) → vacía el esquema `app` → `alembic upgrade head` → `prod-seed` |
+| `admin-cli` | dev o prod | `create-admin` o `block-user` (BE-20) |
 
-Validar el archivo sin tocar la base: `python -m tools.seed_piloto --datos piloto.json --solo-validar`.
-Generar los códigos: `python -m tools.seed_piloto --datos piloto.json --generar-codigos --salida-codigos codigos.txt`.
-El workflow que lee estos secretos es QA-18.
+**Cómo correrlos en prod:** Actions → el workflow → **Run workflow** → en *Use workflow from*
+elegir la pestaña **Tags** y una etiqueta `v*` → aprobar el environment `prod`. La etiqueta
+debe incluir estos workflows y **apuntar a un commit de `main`** (igual que `deploy-prod` y
+`release-msi`): si no, el workflow falla antes de tocar la base. En dev, `admin-cli` se corre desde una rama.
+
+Además de `DATABASE_URL_MIGRATOR`, el environment `prod` necesita:
+
+| Nombre | Tipo | Valor | Lo usa |
+|---|---|---|---|
+| `BLIND_INDEX_KEY` | secret | La misma de la API de prod | `prod-seed`, `admin-cli` |
+| `DATA_ENC_KEYS` | secret | El mismo anillo de la API de prod | `prod-seed`, `admin-cli` |
+| `SEED_ADMIN_EMAIL` | secret | Correo institucional del administrador inicial | `prod-seed` |
+| `SEED_ADMIN_PASSWORD` | secret | Contraseña del administrador (10 a 128 caracteres) | `prod-seed`, `admin-cli` (`create-admin`) |
+| `PILOTO_DATOS_JSON` | secret | JSON de salas y equipos (PEND-07), **en una sola línea** | `prod-seed` |
+| `CODIGOS_CLAVE` | secret | Clave aleatoria de 20 caracteres o más para cifrar los códigos | `prod-seed` |
+| `RESPALDO_CLAVE` | secret | Clave aleatoria de 20 caracteres o más, **distinta** de `CODIGOS_CLAVE`, para cifrar el respaldo | `prod-reset` |
+
+La plantilla del JSON está en `Backend/tools/datos/piloto.ejemplo.json`; mientras tenga el texto
+`REEMPLAZAR`, la semilla se niega a correr. Para validarlo sin tocar la base:
+`python -m tools.seed_piloto --datos piloto.json --solo-validar`. La semilla es idempotente y no
+toca equipos ya enrolados. Generar los códigos en local:
+`python -m tools.seed_piloto --datos piloto.json --generar-codigos --salida-codigos codigos.txt`.
+
+Los códigos de enrolamiento no salen en el log: quedan en el artefacto
+`codigos-enrolamiento-prod` (1 día). Para leerlos:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in codigos.txt.enc -out codigos.txt
+# pide la contraseña: la de CODIGOS_CLAVE
+```
+
+**Respaldo antes del reset.** `prod-reset` hace un `pg_dump` del esquema `app`, comprueba que se
+puede leer, lo cifra con `RESPALDO_CLAVE` y lo publica como el artefacto `respaldo-prod-<run id>`
+(5 días). Solo después vacía el esquema; si el respaldo falla, no se borra nada. Para recuperarlo,
+descarga el artefacto de la ejecución en Actions y, con la misma versión de PostgreSQL que Neon:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in respaldo-prod.dump.enc -out respaldo-prod.dump
+# pide la contraseña: la de RESPALDO_CLAVE
+pg_restore --dbname="$DATABASE_URL_MIGRATOR" --clean --if-exists --no-owner respaldo-prod.dump
+```
+
+Guarda una copia del `.dump.enc` fuera de GitHub antes de que venza el artefacto. Borra el
+`.dump` descifrado al terminar: trae datos personales.
+
+En el environment `dev`, `admin-cli` usa `DATABASE_URL_MIGRATOR`, `DEV_BLIND_INDEX_KEY` y, para
+`create-admin`, `DEV_DATA_ENC_KEYS` (la de la API de dev) y `DEV_ADMIN_PASSWORD`.
 
 ## 6. Verificación
 

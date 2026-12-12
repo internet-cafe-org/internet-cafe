@@ -113,8 +113,8 @@ cambian, vale el de su insumo.
 ## 3. CLI de administración
 
 Dos comandos para quien administra el servidor: `create-admin` y `block-user`. Se ejecutan desde la
-carpeta `Backend/` con las dependencias instaladas. El workflow `admin-cli` de GitHub llega con QA-18;
-mientras tanto se usan así.
+carpeta `Backend/` con las dependencias instaladas. En GitHub los ejecuta el workflow `admin-cli` (dev o prod,
+ver `docs/ops/produccion.md`); en una terminal se usan así.
 
 ### 3.1 Variables de entorno
 
