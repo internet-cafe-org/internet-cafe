@@ -2,6 +2,7 @@
 
 import secrets
 
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -18,6 +19,7 @@ from app.models import (
     UserStatus,
 )
 from app.services.passwords import verify_password
+from tools import seed_piloto
 from tools.seed_piloto import EquipoPiloto, SalaPiloto, sembrar_piloto
 
 CLAVE_BIDX = secrets.token_hex(32)
@@ -32,7 +34,9 @@ SALAS = [
 ]
 
 
-async def _sembrar(sesiones: async_sessionmaker, password: str, salas=SALAS, codigos: int = 0):
+async def _sembrar(
+    sesiones: async_sessionmaker, password: str, salas=SALAS, generar_codigos: bool = False
+):
     async with sesiones() as db:
         resumen = await sembrar_piloto(
             db,
@@ -40,7 +44,7 @@ async def _sembrar(sesiones: async_sessionmaker, password: str, salas=SALAS, cod
             admin_email=EMAIL,
             admin_password=password,
             blind_index_key=CLAVE_BIDX,
-            codigos=codigos,
+            generar_codigos=generar_codigos,
         )
         await db.commit()
     return resumen
@@ -125,7 +129,7 @@ async def test_un_equipo_ya_enrolado_no_se_toca(sesiones: async_sessionmaker) ->
 
 
 async def test_codigos_solo_como_hash_y_uno_por_equipo(sesiones: async_sessionmaker) -> None:
-    resumen = await _sembrar(sesiones, "contrasena-uno", codigos=3)
+    resumen = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
 
     assert sorted(equipo for equipo, _ in resumen.codigos) == ["PC-A", "PC-B", "PC-C"]
     async with sesiones() as db:
@@ -134,13 +138,80 @@ async def test_codigos_solo_como_hash_y_uno_por_equipo(sesiones: async_sessionma
 
 
 async def test_no_crea_nada_de_dev_y_audita_sin_secretos(sesiones: async_sessionmaker) -> None:
-    resumen = await _sembrar(sesiones, "contrasena-uno", codigos=1)
+    resumen = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
 
     async with sesiones() as db:
         nombres = (await db.scalars(select(Lab.name))).all()
         entrada = await db.scalar(select(AuditLog).where(AuditLog.action == "seed.piloto"))
     assert nombres == ["Sala Piloto 1"]  # ninguna "Sala Dev N"
-    assert entrada.metadata_info["codigos"] == 1
+    assert entrada.metadata_info["codigos"] == 3
     texto = str(entrada.metadata_info)
     assert "contrasena-uno" not in texto
     assert resumen.codigos[0][1] not in texto
+
+async def _vigentes_por_equipo(sesiones: async_sessionmaker) -> dict[str, int]:
+    async with sesiones() as db:
+        filas = (
+            await db.execute(
+                select(Machine.code, func.count(EnrollmentCode.id))
+                .outerjoin(
+                    EnrollmentCode,
+                    (EnrollmentCode.machine_id == Machine.id) & EnrollmentCode.used_at.is_(None),
+                )
+                .group_by(Machine.code)
+            )
+        ).all()
+    return dict(filas)
+
+
+async def test_repetir_deja_un_solo_codigo_vigente_por_equipo(sesiones: async_sessionmaker) -> None:
+    # Hallazgo 1 de la revisión del PR #361: antes quedaban 2, 2 y 0
+    primera = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+    segunda = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+
+    assert await _vigentes_por_equipo(sesiones) == {"PC-A": 1, "PC-B": 1, "PC-C": 1}
+    assert primera.codigos_invalidados == 0
+    assert segunda.codigos_invalidados == 3
+    async with sesiones() as db:
+        vigentes = set(
+            (await db.scalars(select(EnrollmentCode.code_hash).where(EnrollmentCode.used_at.is_(None)))).all()
+        )
+    # Los vigentes son justo los del último archivo de códigos
+    assert vigentes == {sha256_digest(codigo) for _, codigo in segunda.codigos}
+
+
+async def test_todo_equipo_pendiente_recibe_exactamente_un_codigo(sesiones: async_sessionmaker) -> None:
+    # Hallazgo 2: ningún equipo pendiente se queda sin código y ninguno recibe dos
+    resumen = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+
+    assert sorted(equipo for equipo, _ in resumen.codigos) == ["PC-A", "PC-B", "PC-C"]
+    assert await _vigentes_por_equipo(sesiones) == {"PC-A": 1, "PC-B": 1, "PC-C": 1}
+
+
+async def test_un_equipo_enrolado_no_recibe_codigo(sesiones: async_sessionmaker) -> None:
+    await _sembrar(sesiones, "contrasena-uno")
+    async with sesiones() as db:
+        pc_c = await db.scalar(select(Machine).where(Machine.code == "PC-C"))
+        pc_c.status = MachineStatus.active
+        await db.commit()
+
+    resumen = await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+
+    assert sorted(equipo for equipo, _ in resumen.codigos) == ["PC-A", "PC-B"]
+
+
+async def test_sin_generar_codigos_no_toca_los_vigentes(sesiones: async_sessionmaker) -> None:
+    await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+    resumen = await _sembrar(sesiones, "contrasena-uno")
+
+    assert resumen.codigos == [] and resumen.codigos_invalidados == 0
+    assert await _vigentes_por_equipo(sesiones) == {"PC-A": 1, "PC-B": 1, "PC-C": 1}
+
+
+async def test_rechaza_mas_equipos_pendientes_que_el_maximo(
+    sesiones: async_sessionmaker, monkeypatch
+) -> None:
+    monkeypatch.setattr(seed_piloto, "MAX_CODIGOS", 2)
+    with pytest.raises(ValueError, match="máximo"):
+        await _sembrar(sesiones, "contrasena-uno", generar_codigos=True)
+    assert await _contar(sesiones, EnrollmentCode) == 0

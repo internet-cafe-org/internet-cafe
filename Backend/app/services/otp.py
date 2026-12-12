@@ -206,7 +206,14 @@ async def consumir_otp(
     registro = await db.scalar(
         select(EmailCode)
         .where(EmailCode.user_id == user_id, EmailCode.purpose == proposito)
-        .order_by(EmailCode.created_at.desc(), EmailCode.id.desc())
+        # Con la misma hora de creación gana el código sin consumir: emitir_otp
+        # consume los anteriores, así que ese es el vigente (el id es aleatorio y
+        # como único desempate elegía a veces el código viejo).
+        .order_by(
+            EmailCode.created_at.desc(),
+            EmailCode.consumed_at.is_(None).desc(),
+            EmailCode.id.desc(),
+        )
         .limit(1)
         .with_for_update()
     )

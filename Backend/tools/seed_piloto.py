@@ -6,6 +6,11 @@ está en ``tools/datos/piloto.ejemplo.json``. Volver a correrla no duplica nada:
 busca por su índice ciego, las salas por nombre y los equipos por código. Un equipo que ya
 se enroló no se toca.
 
+Con --generar-codigos cada equipo pendiente recibe exactamente UN código nuevo, y sus códigos
+anteriores sin usar se invalidan (``used_at``), igual que BE-13
+(``POST /admin/machines/{id}/enrollment-code``). Así, después de cualquier número de corridas,
+cada equipo pendiente tiene un solo código vigente: el del último archivo de códigos.
+
 Corre con APP_ENV=dev (ensayo) o APP_ENV=prod (piloto real). Lee del entorno:
     DATABASE_URL          conexión a la base
     BLIND_INDEX_KEY       la misma clave que usa la API de ese entorno
@@ -22,7 +27,7 @@ Formato del archivo de datos (``tools/datos/piloto.ejemplo.json`` es la plantill
                 "equipos": [{"codigo": "PC-A", "modo": "pasivo"}]}]}
 
     python -m tools.seed_piloto --datos piloto.json --solo-validar
-    python -m tools.seed_piloto --datos piloto.json --codigos 3 --salida-codigos codigos.txt
+    python -m tools.seed_piloto --datos piloto.json --generar-codigos --salida-codigos codigos.txt
 """
 
 import argparse
@@ -42,6 +47,7 @@ if TYPE_CHECKING:
 
 # Igual que tools.seed_dev.MAX_CODIGOS (una prueba lo vigila). No se importa seed_dev aquí para
 # que --solo-validar funcione sin SQLAlchemy: esas librerías se cargan solo al tocar la base.
+# Con un código por equipo pendiente, es el máximo de equipos pendientes al generar códigos.
 MAX_CODIGOS = 50
 ENTORNOS_PERMITIDOS = ("dev", "prod")
 ADMIN_NOMBRE = "Administrador del piloto"
@@ -77,6 +83,7 @@ class ResumenPiloto:
     equipos_actualizados: int
     equipos_enrolados: int  # ya enrolados: se dejan intactos
     codigos: list[tuple[str, str]]  # (código del equipo, código de enrolamiento en claro)
+    codigos_invalidados: int = 0  # códigos anteriores sin usar que se marcaron con used_at
 
 
 def _texto(valor: object, campo: str, maximo: int, *, obligatorio: bool = True) -> str | None:
@@ -200,7 +207,7 @@ async def sembrar_piloto(
     admin_email: str,
     admin_password: str,
     blind_index_key: str,
-    codigos: int = 0,
+    generar_codigos: bool = False,
     vigencia_horas: int = 24,
 ) -> ResumenPiloto:
     """Deja la base con los datos del piloto. No hace commit: lo decide quien llama.
@@ -211,17 +218,18 @@ async def sembrar_piloto(
         admin_email: Correo del administrador.
         admin_password: Contraseña del administrador.
         blind_index_key: Clave del índice ciego del correo.
-        codigos: Cuántos códigos de enrolamiento generar (0 a ``MAX_CODIGOS``).
+        generar_codigos: Si es ``True``, cada equipo pendiente recibe un código nuevo y sus
+            códigos anteriores sin usar se invalidan (como BE-13).
         vigencia_horas: Vigencia de los códigos.
 
     Returns:
         Lo que se creó, lo que se actualizó y los códigos en claro.
 
     Raises:
-        ValueError: Si se piden más códigos de los permitidos o no hay equipos por enrolar.
+        ValueError: Si se piden códigos y no hay equipos por enrolar o hay más de ``MAX_CODIGOS``.
     """
     # Importaciones locales: app.config exige variables de entorno al importarse
-    from sqlalchemy import select
+    from sqlalchemy import select, update
 
     from app.audit import audit
     from app.crypto import compute_blind_index, sha256_digest
@@ -240,8 +248,6 @@ async def sembrar_piloto(
     from app.services.passwords import hash_password
     from tools.seed_dev import generar_codigo_enrolamiento
 
-    if not 0 <= codigos <= MAX_CODIGOS:
-        raise ValueError(f"Se pueden pedir entre 0 y {MAX_CODIGOS} códigos.")
     ahora = datetime.now(UTC)
 
     # Administrador: se busca por índice ciego; si existe, se reafirma rol, estado y contraseña.
@@ -277,7 +283,16 @@ async def sembrar_piloto(
             lab.building = sala.edificio
         for equipo in sala.equipos:
             modo = MachineMode(equipo.modo)
-            maquina = await db.scalar(select(Machine).where(Machine.code == equipo.codigo))
+            # FOR UPDATE: el equipo queda bloqueado hasta el commit, así no se cruza con un
+            # enrolamiento ni con BE-13 mientras se invalidan y se crean sus códigos.
+            maquina = (
+                await db.execute(
+                    select(Machine)
+                    .where(Machine.code == equipo.codigo)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).scalar_one_or_none()
             if maquina is None:
                 maquina = Machine(code=equipo.codigo, lab_id=lab.id, mode=modo)
                 db.add(maquina)
@@ -293,11 +308,23 @@ async def sembrar_piloto(
             pendientes.append(maquina)
 
     generados: list[tuple[str, str]] = []
-    if codigos:
+    codigos_invalidados = 0
+    if generar_codigos:
         if not pendientes:
             raise ValueError("No hay equipos pendientes de enrolar para asignar códigos.")
-        for i in range(codigos):
-            maquina = pendientes[i % len(pendientes)]
+        if len(pendientes) > MAX_CODIGOS:
+            raise ValueError(
+                f"Hay {len(pendientes)} equipos pendientes y el máximo por corrida es {MAX_CODIGOS}."
+            )
+        for maquina in pendientes:
+            # Un solo código vigente por equipo: los anteriores sin usar quedan invalidados
+            invalidados = await db.execute(
+                update(EnrollmentCode)
+                .where(EnrollmentCode.machine_id == maquina.id, EnrollmentCode.used_at.is_(None))
+                .values(used_at=ahora)
+                .execution_options(synchronize_session=False)
+            )
+            codigos_invalidados += invalidados.rowcount or 0
             codigo = generar_codigo_enrolamiento()
             db.add(
                 EnrollmentCode(
@@ -320,11 +347,18 @@ async def sembrar_piloto(
             "equipos_actualizados": equipos_actualizados,
             "equipos_enrolados": equipos_enrolados,
             "codigos": len(generados),
+            "codigos_invalidados": codigos_invalidados,
         },
     )
     await db.flush()
     return ResumenPiloto(
-        admin_creado, salas_creadas, equipos_creados, equipos_actualizados, equipos_enrolados, generados
+        admin_creado,
+        salas_creadas,
+        equipos_creados,
+        equipos_actualizados,
+        equipos_enrolados,
+        generados,
+        codigos_invalidados,
     )
 
 
@@ -344,7 +378,7 @@ async def _ejecutar(
                 admin_email=admin_email,
                 admin_password=admin_password,
                 blind_index_key=settings.blind_index_key,
-                codigos=args.codigos,
+                generar_codigos=args.generar_codigos,
                 vigencia_horas=args.vigencia_horas,
             )
             await db.commit()
@@ -384,7 +418,9 @@ def main(argv: list[str] | None = None) -> int:
         "--solo-validar", action="store_true", help="Valida el archivo y termina, sin tocar la base."
     )
     parser.add_argument(
-        "--codigos", type=int, default=0, help=f"Códigos de enrolamiento (0 a {MAX_CODIGOS})."
+        "--generar-codigos",
+        action="store_true",
+        help="Un código nuevo por equipo pendiente; invalida los anteriores sin usar (como BE-13).",
     )
     parser.add_argument("--vigencia-horas", type=int, default=24)
     parser.add_argument(
@@ -415,8 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         _error(str(exc))
         return 2
-    if args.codigos and not args.salida_codigos:
-        _error("con --codigos hay que indicar --salida-codigos.")
+    if args.generar_codigos and not args.salida_codigos:
+        _error("con --generar-codigos hay que indicar --salida-codigos.")
         return 2
 
     try:
@@ -432,7 +468,8 @@ def main(argv: list[str] | None = None) -> int:
         f"Semilla del piloto aplicada: administrador {'creado' if resumen.admin_creado else 'actualizado'}, "
         f"{resumen.salas_creadas} salas nuevas, {resumen.equipos_creados} equipos nuevos, "
         f"{resumen.equipos_actualizados} equipos actualizados, {resumen.equipos_enrolados} ya enrolados "
-        f"(sin cambios), {len(resumen.codigos)} códigos de enrolamiento."
+        f"(sin cambios), {len(resumen.codigos)} códigos de enrolamiento "
+        f"({resumen.codigos_invalidados} anteriores invalidados)."
     )
     return 0
 
