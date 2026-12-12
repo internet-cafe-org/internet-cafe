@@ -14,10 +14,19 @@ depende de la ruta: la web pasa por Vercel y Render (``RATE_LIMIT_SALTOS_WEB``)
 y el escritorio va directo a Render (``RATE_LIMIT_SALTOS_EQUIPO``). Se toma la
 entrada que está ``saltos`` posiciones antes del final; lo que el cliente haya
 escrito más a la izquierda se ignora.
+
+Render agrega sus propios saltos (Cloudflare y su balanceador), y en dev la
+posición dejó de ser estable (defecto de SEC-11). Por eso se puede nombrar una
+cabecera que pone el borde y el cliente no controla
+(``RATE_LIMIT_CABECERA_IP_WEB`` / ``RATE_LIMIT_CABECERA_IP_EQUIPO``); si llega,
+tiene prioridad. ``RATE_LIMIT_DIAGNOSTICO=true`` registra la forma de esas
+cabeceras sin escribir ninguna IP, para elegir la configuración.
 """
 
 import hashlib
+import hmac
 import math
+import secrets
 import time
 from collections import deque
 from enum import Enum
@@ -100,6 +109,64 @@ def _huella(valor: str) -> str:
     return hashlib.sha256(valor.strip().lower().encode("utf-8")).hexdigest()
 
 
+# Cabeceras de IP que el diagnóstico revisa, además de X-Forwarded-For.
+CABECERAS_DIAGNOSTICO = (
+    "true-client-ip",
+    "cf-connecting-ip",
+    "x-real-ip",
+    "x-vercel-forwarded-for",
+    "x-forwarded-host",
+)
+_LLAVE_HUELLA_IP = secrets.token_bytes(32)
+
+
+def _huella_ip(valor: str) -> str:
+    """Huella corta de una IP para el diagnóstico, irreversible fuera del proceso.
+
+    Usa HMAC con una llave aleatoria que vive solo en memoria: permite ver si dos
+    peticiones traen el mismo valor sin poder recuperar la IP desde el log.
+
+    Args:
+        valor: IP o valor de cabecera.
+
+    Returns:
+        Ocho caracteres hexadecimales.
+    """
+    return hmac.new(_LLAVE_HUELLA_IP, valor.encode("utf-8"), hashlib.sha256).hexdigest()[:8]
+
+
+def _diagnosticar(request: Request, origen: Origen, ruta: str, elegida: str) -> None:
+    """Registra la forma de las cabeceras de IP, sin ninguna IP en claro.
+
+    Args:
+        request: Petición entrante.
+        origen: Origen con el que se eligió la IP.
+        ruta: Grupo de rutas limitado.
+        elegida: IP que usó el límite.
+    """
+    reenviada = request.headers.get("x-forwarded-for", "")
+    ips = [ip.strip() for ip in reenviada.split(",") if ip.strip()]
+    logger.info(
+        "Diagnóstico de IP",
+        extra={
+            "datos": {
+                "evento": "seguridad.ip_diagnostico",
+                "ruta": ruta,
+                "origen": origen.value,
+                "xff_entradas": len(ips),
+                "xff_huellas": [_huella_ip(ip) for ip in ips],
+                "cabeceras": {
+                    nombre: _huella_ip(request.headers[nombre])
+                    for nombre in CABECERAS_DIAGNOSTICO
+                    if nombre in request.headers
+                },
+                "socket": _huella_ip(request.client.host) if request.client else None,
+                "elegida": _huella_ip(elegida),
+            }
+        },
+    )
+
+
 def ip_del_cliente(request: Request, origen: Origen) -> str:
     """Obtiene la IP del cliente respetando solo los saltos de proxy confiables.
 
@@ -108,8 +175,18 @@ def ip_del_cliente(request: Request, origen: Origen) -> str:
         origen: ``WEB`` (Vercel + Render) o ``EQUIPO`` (solo Render).
 
     Returns:
-        La IP del cliente, o la del socket si no hay suficientes saltos.
+        La IP de la cabecera del borde si está configurada y llega; si no, la de
+        ``X-Forwarded-For`` según los saltos, o la del socket si faltan saltos.
     """
+    cabecera = (
+        settings.rate_limit_cabecera_ip_web
+        if origen is Origen.WEB
+        else settings.rate_limit_cabecera_ip_equipo
+    ).strip().lower()
+    if cabecera:
+        valor = request.headers.get(cabecera, "").split(",")[0].strip()
+        if valor:
+            return valor
     saltos = (
         settings.rate_limit_saltos_web if origen is Origen.WEB else settings.rate_limit_saltos_equipo
     )
@@ -168,6 +245,8 @@ def limitar(
             _rechazar(espera, "cuenta", ruta)
     if contar_ip:
         ip = ip_del_cliente(request, origen)
+        if settings.rate_limit_diagnostico:
+            _diagnosticar(request, origen, ruta, ip)
         espera = limitador.registrar(f"{ruta}:ip:{ip}", settings.rate_limit_por_ip)
         if espera:
             _rechazar(espera, "ip", ruta)
