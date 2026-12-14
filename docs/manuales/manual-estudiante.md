@@ -5,8 +5,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | Manual del estudiante (aplicación web y equipo de la sala) |
-| Versión | 1.0 (borrador para la regresión, SM-01) |
-| Fecha | 2 de diciembre de 2026 |
+| Versión | 1.1 (ajustada en SM-02 con el funcionamiento verificado de web, escritorio y Backend) |
+| Fecha | 11 de diciembre de 2026 |
 | Sistema | Registro de acceso a equipos por QR, versión `v1.0.0` |
 | Referencia | SRS-IC-001 v1.0 · historia HU-40 |
 | Audiencia | Estudiantes que usan los computadores de las salas de la universidad |
@@ -129,17 +129,25 @@ Este es el uso diario del sistema. Con la sesión web ya iniciada en el celular,
 ### 5.1 Paso a paso
 
 1. **Busca el QR en el computador.** La pantalla del equipo dice «Escanea este código QR» y muestra el
-   código del equipo y la sala. El QR se cambia solo cada pocos segundos; debajo verás «Se renueva en»
-   con una cuenta regresiva.
+   código del equipo y la sala. El QR cambia solo cada 45 segundos; debajo verás «Se renueva en» con
+   una cuenta regresiva. Según cómo esté configurada la sala, verás una de estas pantallas:
+
+   | Lo que ves | Modo del equipo | Qué hacer |
+   |---|---|---|
+   | Una ventana «Control de acceso» con el QR, los pasos a la derecha, la marca «Listo para escanear» y el botón «Omitir →». | Pasivo (sala de uso libre) | Escanea el QR. |
+   | El QR a pantalla completa con «MODO KIOSCO · ACCESO PRINCIPAL» y «Sin sesión activa». | Kiosco | Escanea el QR: el equipo se desbloquea al confirmar. |
+   | Una tarjeta pequeña en la esquina inferior derecha: «Equipo en modo pasivo». | Pasivo, con el QR pausado | Toca **«Registrar acceso»** en la tarjeta para que vuelva a aparecer el QR. |
+
 2. **Escanéalo con la cámara de tu celular.** Abre la app de cámara, apunta al QR y toca el enlace que
    aparece. Se abre la web en la pantalla «Confirmar acceso».
    - Si no tenías sesión web, primero aparece «Iniciar sesión». Inicia sesión y la web continúa con
      el mismo QR, sin volver a escanear, siempre que no haya pasado más de 1 minuto.
 3. **Revisa los datos.** Mientras valida verás «Verificando el código QR…». Luego aparecen «Equipo»,
-   «Código del equipo» y «Sala». Comprueba que sean los del computador que tienes enfrente.
-4. **Toca «Confirmar».** El botón cambia a «Confirmando…».
-5. **Listo.** Aparece «Acceso confirmado» · «Tu acceso se registró correctamente.». En el computador
-   aparece tu sesión casi de inmediato.
+   «Código del equipo» y «Sala». Comprueba que sean los del computador que tienes enfrente. En este
+   paso la web solo consulta el equipo: todavía no usa el QR ni registra nada.
+4. **Toca «Confirmar».** El botón cambia a «Confirmando…». Ahora sí se usa el QR y se abre tu acceso.
+5. **Listo.** Aparece «Acceso confirmado» · «Tu acceso se registró correctamente.». El computador
+   muestra tu sesión en menos de un segundo, porque está esperando la confirmación.
 
 > **Cancelar no registra nada.** Si escaneaste el QR pero no quieres usar ese equipo, toca
 > **«Cancelar»**. Escanear o ver los datos no crea ningún acceso: «Solo se registra el acceso al
@@ -346,7 +354,9 @@ continuar.». Tu sesión anterior, si tenías una, no cambia.
 | Lo que ves | Qué significa | Qué hacer |
 |---|---|---|
 | «QR no disponible» · «Se mostrará de nuevo cuando vuelva el servicio.» | El equipo no logra comunicarse con el servidor. | Espera; el equipo reintenta solo. Si sigue así, usa otro equipo. |
-| «Equipo liberado: puedes utilizarlo» | El servidor no responde desde hace 3 minutos y el equipo se liberó para no dejarte sin servicio. Tu uso no queda registrado mientras tanto. | Sigue las indicaciones del personal de la sala. |
+| «Reintentando conexión…» o «Fallo prolongado» | El equipo perdió la comunicación con el servidor y reintenta solo. | Espera o usa otro equipo. Si sigue así, avisa al personal de la sala. |
+| «Equipo liberado: puedes utilizarlo» con el aviso «Credenciales sin verificar» | Solo en modo kiosco: el servidor no responde desde hace 3 minutos y el equipo se liberó para no dejar la sala sin servicio. Tu uso no queda registrado mientras tanto. | Sigue las indicaciones del personal de la sala. Cuando vuelva el servicio, el equipo mostrará el QR otra vez. |
+| La tarjeta «Equipo en modo pasivo» | Alguien tocó «Omitir» y el QR quedó pausado. | Toca **«Registrar acceso»** en la tarjeta. |
 | El QR no se deja escanear | — | Acércate a la pantalla (40 a 60 cm) y espera el QR nuevo. |
 
 ## 12. Preguntas frecuentes

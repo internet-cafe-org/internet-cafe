@@ -5,8 +5,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | Manual del administrador (panel web y CLI de administración) |
-| Versión | 1.0 (borrador para la regresión, SM-01) |
-| Fecha | 2 de diciembre de 2026 |
+| Versión | 1.1 (ajustada en SM-02 con el funcionamiento verificado de web, escritorio y Backend) |
+| Fecha | 11 de diciembre de 2026 |
 | Sistema | Registro de acceso a equipos por QR, versión `v1.0.0` |
 | Referencia | SRS-IC-001 v1.0 · historia HU-40 |
 | Audiencia | Personal de la universidad que administra salas, equipos, accesos y usuarios |
@@ -233,15 +233,25 @@ muestra «En curso» en la duración.
 | «Cierre forzado» | Lo cerró un administrador, o se bloqueó la cuenta, se deshabilitó el equipo o se revocó su clave. |
 | «Apagado del equipo» | Windows se apagó con la sesión abierta. |
 
-> Las búsquedas por estudiante son **exactas**: los datos personales están cifrados y no admiten
-> búsquedas parciales (SRS §2.5).
+> **Cómo funciona el filtro «Estudiante».** En la tabla, ese filtro busca parte del nombre o del
+> código enmascarado, pero **solo entre las filas de la página que estás viendo** (20 por página). Para
+> encontrar a un estudiante entre todos los accesos, acota antes con «Sala», «Código de equipo» o las
+> fechas, y revisa las páginas con «Siguiente».
 
 ### 6.2 Exportar a CSV
 
 1. Aplica los filtros que quieras exportar.
-2. Toca **«Exportar CSV»**. El archivo se descarga: «Archivo <nombre> descargado con éxito.».
+2. Toca **«Exportar CSV»**. El archivo se descarga: «Archivo <nombre> descargado con éxito.». Si el
+   servidor no envía un nombre, se guarda como `accesos.csv`. El archivo viene en UTF-8, así que las
+   tildes y las eñes se ven bien al abrirlo en Excel.
 3. Si aparece «Nota: El resultado superó el límite y fue truncado por el servidor.», divide la
    consulta en rangos de fechas más cortos y exporta cada uno.
+
+> **El filtro «Estudiante» se comporta distinto al exportar.** El servidor busca ese texto como un
+> **correo o un código estudiantil completo y exacto**, porque los datos personales están cifrados y no
+> admiten búsquedas parciales (SRS §2.5). Si escribes un nombre o una parte del código, el CSV sale
+> vacío. Para exportar los accesos de un estudiante, escribe su correo o su código completo; para
+> exportar todo, deja ese campo vacío.
 
 El CSV contiene datos personales. Guárdalo en un lugar con acceso restringido y no lo compartas por
 canales abiertos.
@@ -408,6 +418,9 @@ El CLI nunca muestra el correo ni la contraseña, solo identificadores. Salida `
 | «QR vencido» o «QR ya utilizado» | QR de más de 60 s o ya usado. | Escanear el QR nuevo del equipo. |
 | El equipo muestra «QR no disponible» | El equipo no se comunica con el servidor. | Revisa la red de la sala; si persiste, avisa a TI. |
 | Cambié el modo y el equipo no cambió | El equipo lo aplica en su próximo latido. | Esperar hasta 65 s. |
+| El equipo muestra la tarjeta «Equipo en modo pasivo» y no el QR | Alguien tocó «Omitir» en un equipo pasivo; el QR queda pausado. | Tocar **«Registrar acceso»** en la tarjeta o en el icono de la bandeja. |
+| El equipo muestra «Equipo no disponible» al abrir | El equipo no está enrolado o se abrió con otra cuenta de Windows. | Avisar a TI (ver el [manual de TI](manual-ti.md)). |
+| Exporté el CSV filtrando por estudiante y salió vacío | Al exportar, el filtro exige el correo o el código completos. | Escribir el correo o el código exactos, o dejar el campo vacío. |
 | El primer acceso del día tarda | El servidor se suspende tras 15 min sin tráfico y tarda en despertar. | Esperar y reintentar. |
 
 ## 11. Limitaciones conocidas de esta versión
@@ -421,6 +434,9 @@ El CLI nunca muestra el correo ni la contraseña, solo identificadores. Salida `
 | L-5 | **Fail-open del kiosco.** Si el servidor no responde 3 minutos, el kiosco libera el equipo y ese uso no queda registrado. | Es intencional, para no dejar salas inutilizables. Se vuelve a bloquear al recuperar la conexión. |
 | L-6 | **Primer acceso lento** tras 15 min sin tráfico (plan gratuito de Render). | En horario de salas un servicio externo mantiene la API despierta. |
 | L-7 | **Política de retención de datos pendiente** (PEND-05). | Los accesos se conservan hasta que la universidad defina la política. |
+| L-8 | **Las listas de salas y equipos muestran hasta 100 registros**, igual que los selectores de sala de los filtros. | Suficiente para el piloto. Con más de 100, filtra por sala o estado; si falta un registro, avisa al equipo técnico. |
+| L-9 | **El filtro «Estudiante» de Accesos busca solo en la página visible**, y al exportar exige el correo o el código exactos ([sección 6](#6-accesos-consulta-exportación-y-cierre-forzado)). | Acota con sala, equipo o fechas; para exportar, usa el correo o el código completos. |
+| L-10 | **Las pantallas de iniciar sesión y crear cuenta solo tienen tema claro.** El modo oscuro está en las pantallas con sesión. | Ninguna; no afecta el funcionamiento. |
 
 ## 12. Buenas prácticas de seguridad
 

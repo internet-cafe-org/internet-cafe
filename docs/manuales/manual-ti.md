@@ -5,8 +5,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | Manual de TI (instalación, enrolamiento, arranque y modos de la aplicación de escritorio) |
-| Versión | 1.0 (borrador para la regresión, SM-01) |
-| Fecha | 2 de diciembre de 2026 |
+| Versión | 1.1 (ajustada en SM-02 con el funcionamiento verificado de web, escritorio y Backend) |
+| Fecha | 11 de diciembre de 2026 |
 | Sistema | Registro de acceso a equipos por QR, versión `v1.0.0` |
 | Referencia | SRS-IC-001 v1.0 · historia HU-40 |
 | Audiencia | Personal de TI que instala y da de alta los computadores de las salas |
@@ -69,7 +69,12 @@ configurado. Ver el [manual del administrador](manual-administrador.md#52-genera
 | Permisos | Una cuenta de **administrador de Windows** para instalar, enrolar y registrar el arranque. |
 | Cuenta de uso | La cuenta de Windows con la que se usará el equipo a diario. Debe ser **la misma** con la que se enrola (sección 5). |
 | Código de enrolamiento | Uno por equipo, generado por el administrador. Un solo uso, vence en 24 h. |
-| TPM 2.0 | Opcional. |
+| TPM 2.0 | No se usa en esta versión. La clave del equipo se guarda en un archivo PKCS#12 protegido con DPAPI y permisos NTFS (sección 13). Existe un prototipo con TPM, fuera del alcance de `v1.0.0`. |
+
+**Entorno verificado.** El flujo completo se probó en Windows 11 en español (build 10.0.26300) contra el
+entorno dev: instalación, enrolamiento elevado, QR en modo pasivo, tarjeta flotante y bandeja, tablero
+en pasivo y kiosco, reconexión, fallo prolongado y fail-open a los 3 minutos. Las evidencias están en
+el issue #118 del repositorio.
 
 ## 3. Descargar y verificar el instalador
 
@@ -109,6 +114,25 @@ del release oficial y su SHA-256 coincide, elige "Más información" y luego "Ej
 
 **Actualizaciones.** Una versión nueva se instala encima de la anterior, sin desinstalar: el
 instalador la reemplaza y se conservan el enrolamiento y la configuración.
+
+### 4.1 A qué API se conecta la aplicación
+
+La aplicación toma la URL de la API de la primera de estas fuentes que tenga un valor:
+
+| Orden | Fuente | Quién la define |
+|---|---|---|
+| 1 | El argumento `--api-base-url=<url>` al abrir la aplicación. | La tarea de arranque, si se registró con `-ApiBaseUrl` (sección 6). |
+| 2 | La línea `-Dapi.base.url` del archivo `Internet Cafe Desktop.cfg`. | El `.msi`, que la trae fija para su entorno (sección 3). |
+| 3 | La variable de entorno `API_BASE_URL`. | TI, solo para pruebas. |
+| 4 | `http://localhost:8000`. | Valor de desarrollo; en una sala significa que falta configurar la URL. |
+
+**La URL debe coincidir exactamente con la que espera el servidor.** Se escribe solo el origen (por
+ejemplo, `https://api.ejemplo.invalid`), **sin `/api/v1` ni barra final**. Cada petición del equipo va
+firmada e incluye la dirección a la que se envía: si difiere en un solo carácter de la URL pública
+configurada en el servidor, la API rechaza la firma (error 401) aunque el equipo esté bien enrolado.
+
+**Tema claro u oscuro.** La aplicación sigue el tema de Windows al abrirse ("Configuración" →
+"Personalización" → "Colores"). No hay que configurarlo.
 
 ## 5. Enrolar el equipo
 
@@ -199,6 +223,9 @@ Para quitar el arranque automático:
 
 - La tarea abre la aplicación **al iniciar sesión**. No es un servicio: si alguien cierra la
   aplicación, no se vuelve a abrir sola hasta el próximo inicio de sesión.
+- La tarea se dispara al **iniciar sesión** y no al encender el equipo a propósito: la aplicación
+  necesita el escritorio de la cuenta y su DPAPI para leer la identidad del equipo, y ninguno de los
+  dos existe antes de que alguien inicie sesión.
 - Si el script indica que no encontró el ejecutable, instala primero el `.msi` en la carpeta
   predeterminada.
 - Solo puede haber una instancia de la aplicación por cuenta de Windows; si se abre otra, se cierra
@@ -211,8 +238,16 @@ reinstalar. El equipo lo aplica en su próximo latido, **en hasta 65 segundos**.
 
 | Modo | Comportamiento | Uso recomendado |
 |---|---|---|
-| **Kiosco** | Pantalla completa, encima de las demás ventanas, sin cerrar ni minimizar, hasta que un estudiante confirma su acceso. Al cerrar la sesión vuelve a bloquearse. | Salas donde todo uso debe quedar registrado. |
-| **Pasivo** | Muestra el QR en una ventana normal. El estudiante puede tocar «Omitir»: «Omitir minimiza a la bandeja y pausa la generación de QR.». Para volver al QR, elige «Registrar acceso» en el icono de la bandeja. | Salas de uso libre. |
+| **Kiosco** | Pantalla completa, encima de las demás ventanas, sin cerrar ni minimizar (si algo la minimiza, se restaura sola), hasta que un estudiante confirma su acceso. Muestra «MODO KIOSCO · ACCESO PRINCIPAL», «Sin sesión activa» y el QR, sin botón «Omitir». Al cerrar la sesión vuelve a bloquearse. | Salas donde todo uso debe quedar registrado. |
+| **Pasivo** | Muestra el QR en una ventana normal, «Control de acceso», con la marca «Listo para escanear» y el botón «Omitir →»: «Omitir minimiza a la bandeja y pausa la generación de QR.». | Salas de uso libre. |
+
+**El modo pasivo minimizado.** Al tocar «Omitir», el equipo deja de pedir QR al servidor y muestra:
+
+- una **tarjeta flotante** en la esquina inferior derecha con el código y la sala, «Equipo en modo
+  pasivo», «QR detenido (omitido)» y el botón **«Registrar acceso»**;
+- un **icono azul en la bandeja del sistema**; con clic derecho, la opción «Registrar acceso».
+
+Cualquiera de los dos «Registrar acceso» vuelve a mostrar el QR.
 
 ## 8. Modo kiosco: fail-open y limitaciones
 
@@ -246,11 +281,11 @@ El control de las salas lo mantiene el **personal**. Recomendaciones:
 
 | Pantalla | Qué se ve |
 |---|---|
-| QR | «Escanea este código QR», el código del equipo, la sala, el QR y «Se renueva en» con una cuenta regresiva. El QR cambia cada 45 s y cada uno dura 60 s. |
-| Tablero de sesión | «Sesión activa», nombre del estudiante, código enmascarado, hora de inicio, cronómetro, «Últimos accesos» (5) y **«Cerrar sesión»**. Nunca muestra el correo. |
-| Sin conexión | «QR no disponible» · «Se mostrará de nuevo cuando vuelva el servicio.», y el estado de reconexión: «Conectando…», «Reintentando conexión…» o «Fallo prolongado». La aplicación reintenta sola. |
+| QR | «Escanea este código QR», el código del equipo, la sala, el QR y «Se renueva en» con una cuenta regresiva. El QR cambia cada 45 s (pide el siguiente 5 s antes) y cada uno dura 60 s. Mientras tanto, el equipo deja abierta una consulta de espera con el servidor (25 s), así que se entera de la confirmación al instante. |
+| Tablero de sesión | Aparece en menos de 1 s tras la confirmación: «Sesión activa», nombre del estudiante, código enmascarado (solo los últimos dígitos), hora de inicio, cronómetro, «Últimos accesos» (5) y **«Cerrar sesión»**. Nunca muestra el correo. |
+| Sin conexión | «QR no disponible» · «Se mostrará de nuevo cuando vuelva el servicio.», y el estado de reconexión: «Conectando…», «Reintentando conexión…» (reintentos cada 2, 4, 8… hasta 30 s) o «Fallo prolongado». En fallo prolongado aparecen el aviso «Contacta al soporte técnico», el botón **«Reintentar conexión»** (reintenta ya, sin esperar) y el enlace «Volver al inicio». La aplicación no se congela. |
 | Conexión recuperada | «Conexión restablecida» · «Comunicación con el servidor recuperada». |
-| Fail-open (kiosco) | «Modo fail-open activo» y «Equipo liberado: puedes utilizarlo». |
+| Fail-open (kiosco) | «Modo fail-open activo», la marca «Equipo liberado», «QR no disponible» a la izquierda y «Equipo liberado: puedes utilizarlo» a la derecha con el aviso «Credenciales sin verificar». Abajo, **«Contactar soporte»** y **«Reintentar ahora»**. |
 
 **Cierres automáticos de la sesión:**
 
@@ -258,7 +293,7 @@ El control de las salas lo mantiene el **personal**. Recomendaciones:
 |---|---|
 | El estudiante toca «Cerrar sesión» | Se cierra y vuelve el QR. |
 | El estudiante cierra desde la web, o un administrador fuerza el cierre | El equipo lo detecta en su próximo latido (hasta 60 s) y vuelve al QR. |
-| Se apaga Windows con la sesión abierta | La aplicación intenta cerrar la sesión al apagarse. |
+| Se apaga Windows con la sesión abierta | La aplicación intenta cerrar la sesión al apagarse (espera hasta 3 s; queda como «Apagado del equipo»). |
 | El equipo pierde la red o se apaga de golpe | El servidor cierra la sesión tras 3 min sin latido. |
 
 ## 10. Mantenimiento: actualizar, reenrolar y retirar
@@ -277,6 +312,9 @@ El control de las salas lo mantiene el **personal**. Recomendaciones:
 | SmartScreen advierte al instalar | El `.msi` no tiene firma Authenticode (PEND-08). | Verifica el SHA-256 y que venga del release oficial; luego "Más información" → "Ejecutar de todas formas". |
 | «Equipo no disponible» · «No se enviará peticiones del equipo. Verifica el enrolamiento o contacta a TI.» al abrir | La aplicación no encuentra o no puede leer la identidad del equipo: no se enroló, o se enroló con otra cuenta de Windows. | Comprueba que la cuenta actual sea la misma del enrolamiento. Si no, reenrola (sección 10). |
 | «QR no disponible» y «Fallo prolongado» | Sin conexión con la API. | Revisa la red y que la salida HTTPS (443) esté permitida sin proxy obligatorio. La aplicación reintenta sola (2, 4, 8 hasta 30 s). |
+| El equipo está enrolado, hay red, pero todas sus peticiones dan error 401 | La URL de la API del equipo no coincide exactamente con la del servidor (por ejemplo, termina en `/` o incluye `/api/v1`). | Revisa la URL según la sección 4.1 y, si la fija la tarea de arranque, vuelve a registrarla con el origen correcto. |
+| La aplicación se abre y se cierra sola enseguida | Ya hay otra instancia abierta en la misma cuenta de Windows (puede estar minimizada en la bandeja). | Busca el icono en la bandeja. Si no aparece, cierra el proceso desde el Administrador de tareas y ábrela de nuevo. |
+| La aplicación intenta conectarse a `localhost` | Ninguna fuente define la URL de la API (sección 4.1). | Reinstala el `.msi` del entorno correcto o registra el arranque con `-ApiBaseUrl`. |
 | El QR aparece pero los estudiantes no pueden confirmar | Equipo deshabilitado o clave revocada en el panel. | Revisa el estado del equipo con el administrador. Si la clave se revocó, reenrola. |
 | El reloj de Windows está desfasado | Hora no sincronizada. | La aplicación corrige sola desfases pequeños. Si persiste, sincroniza la hora de Windows (tolerancia de ±30 s). |
 | «Modo fail-open activo» | La API no respondió 3 minutos. | Revisa la red. El bloqueo vuelve solo al recuperar la conexión. |
@@ -307,13 +345,31 @@ Marca cada punto al dar de alta un equipo:
 
 ## 13. Seguridad del equipo
 
-- La identidad del equipo es una **clave privada** guardada en `%ProgramData%\InternetCafe\`,
-  protegida con permisos NTFS y con DPAPI para la cuenta de uso. No la copies ni la muevas a otro
-  equipo: cada equipo se enrola con su propia clave.
-- Cada petición del equipo va **firmada**; una petición alterada o repetida se rechaza.
-- La aplicación solo confía en las autoridades de certificados que trae empaquetadas y solo usa
-  TLS 1.3.
+- La identidad del equipo es una **clave privada** ECDSA P-256 creada en el propio equipo durante el
+  enrolamiento. No la copies ni la muevas a otro equipo: cada equipo se enrola con su propia clave.
+
+- Archivos que crea la aplicación:
+
+  | Archivo | Contenido | Protección |
+  |---|---|---|
+  | `%ProgramData%\InternetCafe\machine-identity.p12` | La clave privada y su certificado. | Contraseña cifrada con DPAPI de la cuenta de uso. Permisos NTFS: control total para el propietario, SYSTEM y Administradores; solo lectura para Usuarios. |
+  | `%LOCALAPPDATA%\InternetCafe\enrollment.bin` | Los datos que devolvió el servidor al enrolar (código del equipo, sala y modo). | Cifrado con DPAPI de la cuenta de uso. |
+  | `%APPDATA%\InternetCafe\internet-cafe-desktop.lock` | El bloqueo que impide abrir dos instancias en la misma cuenta. | No contiene datos. |
+
+  Los permisos se asignan por SID (S-1-5-18, S-1-5-32-544 y S-1-5-32-545), no por el nombre del grupo,
+  y por eso funcionan igual en Windows en español o en inglés.
+
+- Cada petición del equipo va **firmada** (RFC 9421) con un valor único por intento y, si lleva datos,
+  con su resumen. Una petición alterada o repetida se rechaza. El equipo no usa contraseñas ni tokens
+  provisionales.
+
+- La aplicación solo usa **TLS 1.3**, se conecta **directo** (ignora el proxy del sistema) y solo confía
+  en las autoridades de certificados que trae empaquetadas (ISRG Root X1 y X2, GTS Root R1 a R4). Un
+  certificado instalado en Windows por un tercero, incluido un proxy de inspección, no la engaña: la
+  conexión falla.
+
 - Los registros técnicos (logs) no guardan códigos de enrolamiento, enlaces del QR, credenciales ni
   datos personales.
+
 - Si un equipo se pierde, se reemplaza o puede estar comprometido, pide al administrador que **revoque
   su clave**.
