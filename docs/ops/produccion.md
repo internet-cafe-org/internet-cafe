@@ -168,6 +168,7 @@ actualiza primero el secret o la perderá en la siguiente corrida.
 |---|---|---|
 | `prod-seed` | prod | Semilla del piloto: administrador, salas, equipos y, si se piden, códigos de enrolamiento |
 | `prod-reset` | prod | Pide escribir `BORRAR-PROD`; respaldo cifrado (`pg_dump`) → vacía el esquema `app` → `alembic upgrade head` → `prod-seed` |
+| `prod-backup` | prod | Respaldo cifrado (`pg_dump`) sin borrar nada, después de cada versión (OPS-09, ver `versiones.md`) |
 | `admin-cli` | dev o prod | `create-admin` o `block-user` (BE-20) |
 
 **Cómo correrlos en prod:** Actions → el workflow → **Run workflow** → en *Use workflow from*
@@ -185,7 +186,7 @@ Además de `DATABASE_URL_MIGRATOR`, el environment `prod` necesita:
 | `SEED_ADMIN_PASSWORD` | secret | Contraseña del administrador (10 a 128 caracteres) | `prod-seed`, `admin-cli` (`create-admin`) |
 | `PILOTO_DATOS_JSON` | secret | JSON de salas y equipos (PEND-07), **en una sola línea** | `prod-seed` |
 | `CODIGOS_CLAVE` | secret | Clave aleatoria de 20 caracteres o más para cifrar los códigos | `prod-seed` |
-| `RESPALDO_CLAVE` | secret | Clave aleatoria de 20 caracteres o más, **distinta** de `CODIGOS_CLAVE`, para cifrar el respaldo | `prod-reset` |
+| `RESPALDO_CLAVE` | secret | Clave aleatoria de 20 caracteres o más, **distinta** de `CODIGOS_CLAVE`, para cifrar el respaldo | `prod-reset`, `prod-backup` |
 
 La plantilla del JSON está en `Backend/tools/datos/piloto.ejemplo.json`; mientras tenga el texto
 `REEMPLAZAR`, la semilla se niega a correr. Para validarlo sin tocar la base:
