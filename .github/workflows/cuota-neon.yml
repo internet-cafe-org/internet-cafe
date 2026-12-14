@@ -1,0 +1,56 @@
+name: cuota-neon
+
+# OPS-06: alerta al 70 % de la cuota gratuita de Neon de producción (RNF-OPE-01).
+# Cada día estima el uso del periodo con tools.cuota_neon. Si llega al 70 %, abre un issue
+# (o comenta en el que ya esté abierto) para que el equipo lo vea.
+# Environment `monitoreo`, sin revisores: secret NEON_API_KEY y variable NEON_PROJECT_ID.
+# Ver docs/ops/monitoreo.md.
+
+on:
+  schedule:
+    - cron: '0 13 * * *' # 8:00 en Colombia (UTC-5)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  cuota:
+    name: cuota de Neon de prod
+    runs-on: ubuntu-latest
+    environment: monitoreo
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Solo usa la biblioteca estándar: no hace falta instalar dependencias
+      - name: Estimar el uso
+        id: uso
+        working-directory: Backend
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: python -m tools.cuota_neon
+
+      - name: Avisar en un issue
+        if: steps.uso.outputs.alerta == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUMEN: ${{ steps.uso.outputs.resumen }}
+          PORCENTAJE: ${{ steps.uso.outputs.porcentaje }}
+        run: |
+          titulo="[ALERTA] Cuota de Neon de producción"
+          cuerpo="$(printf 'Uso estimado: **%s %%**.\n\n%s\n\nRevisa el panel de Neon (fuente de verdad) y sigue docs/ops/monitoreo.md.\n\nEjecución: %s/%s/actions/runs/%s' \
+            "$PORCENTAJE" "$RESUMEN" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          abierto="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$titulo\" in:title" \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "$abierto" ]; then
+            gh issue comment "$abierto" --repo "$GITHUB_REPOSITORY" --body "$cuerpo"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$titulo" --body "$cuerpo"
+          fi
+          echo "::warning::Cuota de Neon al ${PORCENTAJE} %."
