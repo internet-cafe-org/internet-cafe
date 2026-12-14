@@ -1,0 +1,103 @@
+name: prod-backup
+
+# OPS-09 / OPS-15: respaldo cifrado (pg_dump) de producción, sin borrar nada.
+# Se corre a mano después de desplegar cada versión candidata y la v1.0.0.
+# Igual que prod-reset: solo desde una etiqueta `v*` de main y con la aprobación del
+# environment `prod`. El respaldo sale como artefacto cifrado de 1 día: quien lo descarga
+# lo guarda fuera de GitHub y borra el artefacto (docs/ops/versiones.md).
+# Secretos del environment prod: DATABASE_URL_MIGRATOR y RESPALDO_CLAVE.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  respaldo:
+    name: respaldo de prod
+    runs-on: ubuntu-latest
+    environment: prod
+    concurrency:
+      group: prod-db
+      cancel-in-progress: false
+    timeout-minutes: 15
+    steps:
+      - name: Exigir una etiqueta v*
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || [[ "$GITHUB_REF_NAME" != v* ]]; then
+            echo "::error::Producción solo se toca desde una etiqueta v* (Run workflow → Tags)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verificar que la etiqueta sale de main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no apunta a un commit de main."
+            exit 1
+          fi
+
+      - name: Comprobar los secrets del respaldo
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+        run: |
+          if [ -z "$DATABASE_URL_MIGRATOR" ]; then
+            echo "::error::Falta el secret DATABASE_URL_MIGRATOR en el environment prod."
+            exit 1
+          fi
+          if [ "${#RESPALDO_CLAVE}" -lt 20 ]; then
+            echo "::error::Define el secret RESPALDO_CLAVE (20 caracteres o más) para cifrar el respaldo."
+            exit 1
+          fi
+
+      - name: Instalar pg_dump de la misma versión que el servidor
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+        run: |
+          # pg_dump no puede respaldar un servidor más nuevo que él: se instala la versión de Neon
+          version="$(psql "$DATABASE_URL_MIGRATOR" -Atc 'SHOW server_version_num')"
+          mayor="$((version / 10000))"
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$mayor" > /dev/null
+          echo "PG_BIN=/usr/lib/postgresql/$mayor/bin" >> "$GITHUB_ENV"
+          echo "Servidor PostgreSQL $mayor"
+
+      - name: Respaldar prod (pg_dump cifrado)
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+        run: |
+          umask 077
+          "$PG_BIN/pg_dump" --dbname="$DATABASE_URL_MIGRATOR" --schema=app --format=custom \
+            --no-owner --file="$RUNNER_TEMP/respaldo-prod.dump"
+          # Un respaldo que no se puede leer no sirve: se comprueba antes de publicarlo
+          tablas="$("$PG_BIN/pg_restore" --list "$RUNNER_TEMP/respaldo-prod.dump" | grep -c ' TABLE DATA ' || true)"
+          if [ "$tablas" -eq 0 ]; then
+            echo "::error::El respaldo no tiene datos de ninguna tabla."
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$RUNNER_TEMP/respaldo-prod.dump" -out "$RUNNER_TEMP/respaldo-prod.dump.enc" \
+            -pass env:RESPALDO_CLAVE
+          sha256sum "$RUNNER_TEMP/respaldo-prod.dump.enc" | cut -d' ' -f1 > "$RUNNER_TEMP/respaldo-prod.sha256"
+          echo "Respaldo de $GITHUB_REF_NAME listo: $tablas tablas con datos."
+          echo "SHA-256 del archivo cifrado: $(cat "$RUNNER_TEMP/respaldo-prod.sha256")"
+
+      - name: Publicar el respaldo cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-prod-${{ github.ref_name }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/respaldo-prod.dump.enc
+            ${{ runner.temp }}/respaldo-prod.sha256
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Borrar los archivos temporales
+        if: always()
+        run: rm -f "$RUNNER_TEMP/respaldo-prod.dump" "$RUNNER_TEMP/respaldo-prod.dump.enc"
